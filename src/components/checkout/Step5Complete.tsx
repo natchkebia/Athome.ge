@@ -1,5 +1,6 @@
 "use client";
 
+import BankTransferInstructions from "./BankTransferInstructions";
 import Link from "next/link";
 import styles from "./Step5Complete.module.scss";
 import type { FormValues } from "./Step1Contact";
@@ -14,7 +15,7 @@ type Step5CompleteProps = {
   orderType?: "store" | "delivery" | null;
   result?: CheckoutResponse | null;
   items?: ProfileCartItem[];
-  paymentState?: "success" | "failed";
+  paymentState?: "success" | "failed" | "awaitingBankTransfer";
 };
 
 function formatPrice(value: number) {
@@ -45,7 +46,7 @@ export default function Step5Complete({
   orderType,
   result,
   items: itemsProp,
-  paymentState = "success",
+  paymentState = result?.paymentMethod === "bankTransfer" ? "awaitingBankTransfer" : "success",
 }: Step5CompleteProps) {
   const { cart } = useCommerce();
   const createdAt = new Date();
@@ -155,7 +156,7 @@ export default function Step5Complete({
         <body>
           <div class="top">
             <div class="brand">at home</div>
-            <div class="status">${paymentState === "success" ? "გადახდა წარმატებით დასრულდა" : "გადახდა ვერ განხორციელდა"}</div>
+            <div class="status">${paymentState === "awaitingBankTransfer" ? "ელოდება გადარიცხვას" : paymentState === "success" ? "გადახდა წარმატებით დასრულდა" : "გადახდა ვერ განხორციელდა"}</div>
           </div>
           <div class="meta">
             <div><span>შეკვეთის ნომერი</span><strong>${escapeHtml(
@@ -213,42 +214,18 @@ export default function Step5Complete({
     <section className={styles.complete}>
       <div className={styles.hero}>
         <div className={`${styles.checkmark} ${paymentState === "failed" ? styles.failedMark : ""}`}>
-          {paymentState === "success" ? "✓" : "✕"}
+          {paymentState === "failed" ? "✕" : "✓"}
         </div>
-        <h2>{paymentState === "success" ? "თქვენი შეკვეთა მიღებულია" : "გადახდა ვერ განხორციელდა"}</h2>
+        <h2>{paymentState === "failed" ? "გადახდა ვერ განხორციელდა" : "თქვენი შეკვეთა მიღებულია"}</h2>
         <Link href="/" className={styles.homeLink}>
           მთავარი გვერდი
         </Link>
       </div>
 
-      {bankTransfer && (
-        <div
-          style={{
-            background: "#eef5f8",
-            borderRadius: 12,
-            padding: 20,
-            margin: "0 auto 24px",
-            maxWidth: 520,
-          }}
-        >
-          <h3 style={{ marginTop: 0 }}>გადარიცხვის დეტალები</h3>
-          <p>გთხოვთ, თანხა გადარიცხოთ შემდეგ ანგარიშზე:</p>
-          {bankTransfer.accountName && (
-            <p>
-              <strong>მიმღები:</strong> {bankTransfer.accountName}
-            </p>
-          )}
-          {bankTransfer.iban && (
-            <p>
-              <strong>IBAN:</strong> {bankTransfer.iban}
-            </p>
-          )}
-          <p>
-            <strong>დანიშნულება:</strong> {orderNumber}
-          </p>
-          {bankTransfer.instructions && <p>{bankTransfer.instructions}</p>}
-        </div>
-      )}
+      {paymentState === "awaitingBankTransfer" && <BankTransferInstructions
+        details={bankTransfer} orderNumber={orderNumber}
+        amount={result?.totalAmount ?? 0} currency={result?.currency || "GEL"}
+      />}
 
       <MessengerContactLink
         className={styles.messengerContact}

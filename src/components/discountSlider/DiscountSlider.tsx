@@ -7,6 +7,7 @@ import {
   StorefrontBanner,
   StorefrontPromotionBanner,
 } from "@/lib/api/storefront";
+import { img } from "@/lib/media/img";
 import { normalizeMediaUrl } from "@/lib/storefront/products";
 
 type DiscountSliderProps = {
@@ -44,7 +45,7 @@ export default function DiscountSlider({
   }, [providedBanners]);
 
   useEffect(() => {
-    const mediaQuery = window.matchMedia("(max-width: 560px)");
+    const mediaQuery = window.matchMedia("(max-width: 1100px)");
 
     const updateIsMobile = () => {
       setIsMobile(mediaQuery.matches);
@@ -60,7 +61,7 @@ export default function DiscountSlider({
 
   const promotionBanners = providedBanners ?? fetchedBanners;
   const slideCount = promotionBanners.length;
-  const currentPromotion = promotionBanners[currentIndex];
+  const currentPromotion = promotionBanners[currentIndex % (slideCount || 1)];
   const promotionImage = useMemo(() => {
     if (!currentPromotion) return "";
 
@@ -70,8 +71,8 @@ export default function DiscountSlider({
         : undefined;
 
     return isMobile && mobileImageUrl
-      ? normalizeMediaUrl(mobileImageUrl, "")
-      : normalizeMediaUrl(currentPromotion.imageUrl, "");
+      ? img(normalizeMediaUrl(mobileImageUrl, ""), 1200)
+      : img(normalizeMediaUrl(currentPromotion.imageUrl, ""), isMobile ? 1200 : 800);
   }, [currentPromotion, isMobile]);
 
   const handlePrev = () => {
@@ -108,38 +109,28 @@ export default function DiscountSlider({
         backgroundImage: `url(${promotionImage})`,
       }}
     >
-      <h3 className={styles.title}>{currentPromotion.title}</h3>
-
+      {currentPromotion.linkUrl?.trim() && <a className={styles.slideLink} href={currentPromotion.linkUrl} aria-label={currentPromotion.title?.trim() || "Promotion"} />}
+      {currentPromotion.title?.trim() && <h3 className={styles.title}>{currentPromotion.title}</h3>}
       <div className={styles.sliderContent}>
-        <button
-          onClick={handlePrev}
-          className={`${styles.arrow} ${styles.left}`}
-        >
-          &#10094;
-        </button>
-
-        <a className={styles.promotionLink} href={currentPromotion.linkUrl}>
-          <span>
-            {"subtitle" in currentPromotion
-              ? currentPromotion.subtitle
-              : currentPromotion.title}
-          </span>
-          {"ctaLabel" in currentPromotion && currentPromotion.ctaLabel && (
-            <strong>{currentPromotion.ctaLabel}</strong>
-          )}
-        </a>
-
-        <button
-          onClick={handleNext}
-          className={`${styles.arrow} ${styles.right}`}
-        >
-          &#10095;
-        </button>
+        <button type="button" aria-label="Previous promotion" onClick={handlePrev} className={`${styles.arrow} ${styles.left}`}>&#10094;</button>
+        {(currentPromotion.subtitle?.trim() || currentPromotion.ctaLabel?.trim()) && (
+          currentPromotion.linkUrl?.trim() ? <a className={styles.promotionLink} href={currentPromotion.linkUrl}>
+            {currentPromotion.subtitle?.trim() && <span>{currentPromotion.subtitle}</span>}
+            {currentPromotion.ctaLabel?.trim() && <strong>{currentPromotion.ctaLabel}</strong>}
+          </a> : <div className={styles.promotionLink}>
+            {currentPromotion.subtitle?.trim() && <span>{currentPromotion.subtitle}</span>}
+            {currentPromotion.ctaLabel?.trim() && <strong>{currentPromotion.ctaLabel}</strong>}
+          </div>
+        )}
+        <button type="button" aria-label="Next promotion" onClick={handleNext} className={`${styles.arrow} ${styles.right}`}>&#10095;</button>
       </div>
 
       <div className={styles.dots}>
         {Array.from({ length: slideCount }).map((_, index) => (
-          <span
+          <button
+            type="button"
+            aria-label={`Promotion ${index + 1}`}
+            aria-pressed={currentIndex % slideCount === index}
             key={index}
             onClick={() => handleDotClick(index)}
             className={`${styles.dot} ${

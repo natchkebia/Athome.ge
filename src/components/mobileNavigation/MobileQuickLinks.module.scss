@@ -1,0 +1,33 @@
+.links { display: none; }
+@media (max-width: 560px) {
+  .links {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    padding: 4px var(--site-gutter) 0;
+    box-sizing: border-box;
+  }
+  .card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 88px;
+    padding: 10px 2px;
+    border: 1px solid;
+    border-radius: 16px;
+    text-decoration: none;
+    font-size: clamp(10px, 2.9vw, 14px);
+    font-weight: 700;
+    color: #19232f;
+  }
+  .icon { display: grid; place-items: center; width: 36px; height: 36px; background: white; border-radius: 12px; svg { width: 20px; height: 20px; } }
+  .teal { background: #edf8fa; border-color: #def1f4; .icon { color: #147f8b; } }
+  .pink { background: #fff0f3; border-color: #fce0e8; .icon { color: #cf2049; } }
+  .purple { background: #f4effd; border-color: #e9e0fa; .icon { color: #8e6acb; } }
+  .gray { background: #f5f6f8; border-color: #e9edf1; .icon { color: #5e6570; } }
+  .card:focus-visible { outline: 2px solid #087e89; outline-offset: 2px; }
+}

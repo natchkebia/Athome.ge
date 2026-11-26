@@ -72,11 +72,12 @@ export async function getStorefrontHomeServer(
 }
 
 export async function getStorefrontBannersServer(
-  locale: StorefrontLocale = "ka"
+  locale: StorefrontLocale = "ka",
+  type: "hero" | "promotional" = "hero"
 ): Promise<StorefrontBanner[]> {
   const data = await serverFetch<StorefrontBanner[]>(
     "/api/storefront/banners",
-    undefined,
+    { type },
     locale,
     60
   );
@@ -152,6 +153,24 @@ export async function getStorefrontTopCategoryProductsServer(
     60
   );
   return data?.items ?? [];
+}
+
+export async function getStorefrontSubcategoryCountsServer(
+  slugs: string[],
+  locale: StorefrontLocale = "ka"
+): Promise<Record<string, number | null>> {
+  const entries = await Promise.all(slugs.map(async slug => {
+    // Match the category listing's stock filter; tree counts include unavailable stock.
+    const data = await serverFetch<StorefrontPagedResult<StorefrontProduct>>(
+      "/api/storefront/products",
+      { SubCategorySlug: slug, Page: 1, PageSize: 1, InStockOnly: true },
+      locale,
+      60
+    );
+    const count = data?.totalCount;
+    return [slug, typeof count === "number" && Number.isInteger(count) && count >= 0 ? count : null] as const;
+  }));
+  return Object.fromEntries(entries);
 }
 
 export async function getStorefrontTablesAndChairsServer(

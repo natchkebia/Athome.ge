@@ -23,6 +23,8 @@
 }
 
 .slider {
+  cursor: grab;
+  &:active { cursor: grabbing; }
   width: 100%;
   overflow: hidden;
   -webkit-mask-image: linear-gradient(
@@ -86,6 +88,9 @@
 }
 
 .slideLink {
+  cursor: inherit;
+  user-select: none;
+  -webkit-user-drag: none;
   display: block;
   color: inherit;
   text-decoration: none;

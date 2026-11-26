@@ -35,3 +35,8 @@
     margin-bottom: 18px;
   }
 }
+
+@media (max-width: 560px) {
+  .container { min-width: 0; padding: 18px 14px; scroll-margin-top: 16px; }
+  .container :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: 16px; min-width: 0; }
+}

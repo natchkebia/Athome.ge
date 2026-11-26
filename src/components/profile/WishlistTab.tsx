@@ -97,6 +97,7 @@ export default function WishlistTab({ variant = "profile" }: WishlistTabProps) {
                 ref={(element) => { cardRefs.current[p.id] = element; }}
               >
                 <DiscountCard
+                  mobileCompact
                   {...p}
                   isWishlisted={true}
                   onToggleWishlist={() => handleRemove(p.id)}

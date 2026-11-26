@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { entityMeta } from "@/lib/admin/entity-meta";
-import { UPSTREAM_API_URL as API_BASE_URL } from "@/lib/api/upstream";
+import { getProductPageData } from "@/lib/api/productPage";
+import { mergedProductPath } from "@/lib/storefront/mergedProduct";
+import { permanentRedirect } from "next/navigation";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://ithome.ge";
 
@@ -16,27 +18,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const locale = requestHeaders.get("x-lang") === "en" ? "en" : "ka";
   const kaPath = `/products/${encodeURIComponent(category)}/${encodeURIComponent(slug)}`;
   const currentPath = locale === "en" ? `/en${kaPath}` : kaPath;
-  let product: {
-    id?: number;
-    name?: string;
-    seo?: { metaTitle?: string; metaDescription?: string; ogImageUrl?: string } | null;
-    images?: { url: string }[];
-  } | null = null;
-
-  if (API_BASE_URL) {
-    try {
-      const url = new URL(`/api/storefront/products/${encodeURIComponent(slug)}`, API_BASE_URL);
-      url.searchParams.set("lang", locale);
-      const response = await fetch(url, {
-        headers: { Accept: "application/json", "X-Lang": locale },
-        cache: "no-store",
-        signal: AbortSignal.timeout(5000),
-      });
-      if (response.ok) product = await response.json();
-    } catch {
-      // The page itself renders its normal error state if the backend is unavailable.
-    }
-  }
+  const result = await getProductPageData(slug, locale);
+  const target = mergedProductPath(result.status, result.data, category, slug, locale);
+  if (target) permanentRedirect(target);
+  const product = result.status === 200 ? result.data : null;
 
   const title = product?.seo?.metaTitle || product?.name || "Athome.ge";
   const description = product?.seo?.metaDescription;

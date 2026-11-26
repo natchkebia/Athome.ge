@@ -57,6 +57,7 @@ assert.equal(selectMobileDeals([product], [], now).featured.id, 1, 'existing gen
 
 let renderNow = now;
 const Component = load('src/components/discount/MobileDeals.tsx', name => {
+  if (name === '@/lib/i18n/locale') return load('src/lib/i18n/locale.ts');
   if (name === 'react') return { ...React, useState: () => [renderNow, () => {}], useEffect: () => {} };
   if (name === 'next/link') return { __esModule: true, default: ({ href, className, children }) => React.createElement('a', { href, className }, children) };
   if (name.includes('storefront/dailyDeals')) return { selectMobileDeals };

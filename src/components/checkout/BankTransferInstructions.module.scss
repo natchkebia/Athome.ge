@@ -1,0 +1,18 @@
+.panel {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto 24px;
+  padding: 24px;
+  background: #eef5f8;
+  border: 1px solid #dce8ee;
+  border-radius: 16px;
+  text-align: left;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  h3 { margin: 0 0 12px; }
+  button { padding: 8px 12px; background: #fff; color: #087d88; border: 1px solid #badce0; border-radius: 8px; cursor: pointer; font: inherit; }
+}
+.row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0; }
+.account { display: flex; flex-direction: column; border-top: 1px solid #cfdee5; padding-top: 16px; margin-top: 16px; code { font-size: 15px; } }
+@media (max-width: 560px) { .panel { padding: 16px; } }

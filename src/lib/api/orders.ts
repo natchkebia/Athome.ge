@@ -1,3 +1,4 @@
+import type { BankTransferDetails } from "./checkout";
 import { apiRequest } from "./client";
 import { authorizedRequest } from "./authorized";
 import { getStoredAuthTokens } from "@/lib/auth/tokens";
@@ -42,6 +43,7 @@ export type OrderListItem = {
   currency?: string | null;
   itemCount: number;
   status: OrderStatus;
+  state?: PaymentResultState;
   placedAt: string;
   shippingCity?: string | null;
   shippingCountry?: string | null;
@@ -85,6 +87,7 @@ export type OrderDetail = {
   id: number;
   orderNumber?: string | null;
   status: OrderStatus;
+  state?: PaymentResultState;
   subtotalAmount: number;
   discountAmount: number;
   shippingAmount: number;
@@ -147,6 +150,7 @@ export type OrderPaymentStatus = {
   canRetry: boolean;
   cancelScheduledAt?: string | null;
   refreshedFromGateway: boolean;
+  bankTransfer?: BankTransferDetails | null;
   installment?: {
     provider?: string | null;
     status?: string | null;

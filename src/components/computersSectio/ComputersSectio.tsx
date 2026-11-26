@@ -10,6 +10,7 @@ export default function ComputersSection({ initialProducts }: ComputersSectionPr
     <StorefrontCategoryProductSection
       icon="/icons/Computer.svg"
       title="კომპიუტერები"
+      href="/products/computers"
       categorySlug="geimingsarendero-kompiuterebi"
       initialProducts={initialProducts}
     />

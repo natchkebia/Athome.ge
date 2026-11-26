@@ -1,0 +1,54 @@
+.overlay { display: none; }
+@media (max-width: 560px) {
+  .overlay { position: fixed; inset: 0; z-index: 10000; display: flex; justify-content: flex-end; isolation: isolate; }
+  .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #14252c88; cursor: pointer; }
+  .drawer { position: relative; width: 100%; height: 100%; height: 100dvh; display: flex; flex-direction: column; background: #fff; box-shadow: -12px 0 40px #15232c22; color: #19232f; }
+  .header { display: flex; align-items: center; justify-content: space-between; min-height: 76px; padding: env(safe-area-inset-top) 20px 0; border-bottom: 1px solid #edf0f3; flex-shrink: 0;
+    img { display: block; width: 115px; height: auto; }
+    button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; background: transparent; color: #606972; cursor: pointer; svg { width: 26px; height: 26px; } }
+  }
+  .body { padding: 18px 12px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .categoriesButton { display: flex; align-items: center; gap: 12px; width: calc(100% - 12px); min-height: 58px; margin: 0 6px 12px; padding: 12px 16px; border: 0; border-radius: 14px; color: #fff; background: #0d818d; font: inherit; font-weight: 700; text-align: left; cursor: pointer;
+    svg { width: 21px; height: 21px; flex-shrink: 0; } svg:last-child { margin-left: auto; }
+  }
+  .menuLinks { display: flex; flex-direction: column; gap: 4px;
+    a { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 12px 16px; border-radius: 12px; color: #202b35; text-decoration: none; font-size: 16px; font-weight: 600; svg { width: 22px; height: 22px; flex-shrink: 0; } }
+    .featured { background: #edf8fa; color: #167d89; }
+    a[aria-current="page"] { color: #087e89; }
+  }
+  .categoryIdentity { display: flex; align-items: center; gap: 14px; min-width: 0; }
+  .categoryIcon {
+    width: 22px; height: 22px; flex: 0 0 22px;
+    img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  }
+  .categoryPicture {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; height: 100%; padding: 8px;
+    border-radius: 12px; background: #f4f7f9; box-sizing: border-box;
+    img { display: block; width: 100%; height: 100%; object-fit: contain; }
+  }
+  .back { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px; margin-bottom: 10px; color: #0d818d; border: 0; background: transparent; font: inherit; font-weight: 700; text-align: left; cursor: pointer; svg { flex-shrink: 0; } }
+  .categoryLinks { display: flex; flex-direction: column;
+    > a, > button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 54px; padding: 12px; border: 0; border-bottom: 1px solid #edf0f3; background: #fff; color: #202b35; text-decoration: none; text-align: left; font: inherit; font-size: 14px; cursor: pointer; svg { flex-shrink: 0; } }
+    .allProducts { background: #edf8fa; color: #087e89; border-radius: 10px; margin-bottom: 6px; font-weight: 700; }
+  }
+  .categoryGrid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+    > .allProducts { grid-column: 1 / -1; margin-bottom: 2px; }
+    > .categoryTile {
+      min-width: 0; min-height: 0; aspect-ratio: 1; padding: 8px;
+      border: 1px solid #e7edf1; border-radius: 16px;
+      text-align: center; justify-content: center;
+      > svg { display: none; }
+      .categoryIdentity { width: 100%; height: 100%; gap: 0; }
+    }
+  }
+  .missingPicture { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 12px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+  .retry { border: 1px solid #0d818d; border-radius: 8px; padding: 10px; background: white; color: #0d818d; font: inherit; cursor: pointer; }
+  .footer { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 20px 22px max(20px, env(safe-area-inset-bottom)); border-top: 1px solid #edf0f3; flex-shrink: 0;
+    > a { color: #c92850; font-size: 14px; font-weight: 700; text-decoration: none; }
+    label { display: flex; align-items: center; gap: 4px; color: #73838d; font-size: 13px; }
+    select { max-width: 140px; padding: 4px 0; background: white; border: 0; color: inherit; font: inherit; cursor: pointer; }
+  }
+  .drawer :is(a,button,select):focus-visible { outline: 2px solid #0d818d; outline-offset: 2px; }
+}

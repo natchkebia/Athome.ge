@@ -35,14 +35,11 @@ export async function GET(request: NextRequest, context: RouteContext) {
     cache: "no-store",
   });
 
-  if (!response.ok) {
-    return NextResponse.json(
-      { message: `Products request failed: ${response.status}` },
-      { status: response.status }
-    );
-  }
-
-  return NextResponse.json(await response.json());
+  // Preserve PRODUCT_MERGED's 301 JSON body (there is intentionally no Location).
+  return new Response(await response.arrayBuffer(), {
+    status: response.status,
+    headers: { "Content-Type": response.headers.get("content-type") ?? "application/json" },
+  });
 }
 
 export async function POST(request: NextRequest, context: RouteContext) {

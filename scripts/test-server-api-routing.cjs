@@ -13,6 +13,8 @@ function runtime(env, fetchImpl, timeout = 5000) {
     if (cache.has(file)) return cache.get(file);
     const mod = { exports: {} };
     const req = name => {
+      if (name === 'react') return { cache: fn => fn };
+      if (name === 'next/navigation') return { permanentRedirect: target => { throw Error('redirect:' + target); } };
       if (name === 'next/headers') return { headers: async () => new Headers({ 'x-lang': 'en' }) };
       if (name.includes('admin/entity-meta')) return { entityMeta: () => ({}) };
       if (name.startsWith('@/')) return load('src/' + name.slice(2) + '.ts');
@@ -59,6 +61,12 @@ const slow = (_, { signal }) => new Promise((resolve, reject) => {
     assert.equal(rt.calls[0].options.next.revalidate, 60);
     assert.deepEqual(rt.deadlines, [5000]);
   }
+  const counted = runtime(env, () => Response.json({ totalCount: 7, items: [] }));
+  const counts = await counted.load('src/lib/api/storefrontServer.ts').getStorefrontSubcategoryCountsServer(['office', 'gaming'], 'en');
+  assert.equal(counts.office, 7); assert.equal(counts.gaming, 7);
+  assert.equal(counted.calls[0].url, 'http://127.0.0.1:5001/api/storefront/products?lang=en&SubCategorySlug=office&Page=1&PageSize=1&InStockOnly=true');
+  const unknownCount = runtime(env, () => new Response(null, { status: 503 }));
+  assert.equal((await unknownCount.load('src/lib/api/storefrontServer.ts').getStorefrontSubcategoryCountsServer(['office'])).office, null, 'an outage must not pretend a category has zero products');
   const timed = runtime(env, slow, 15);
   const start = Date.now();
   const fallback = await timed.load('src/lib/api/storefrontServer.ts').getStorefrontHomeServer();

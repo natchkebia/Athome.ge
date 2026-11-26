@@ -98,7 +98,7 @@ const context = action => ({ params: Promise.resolve({segments: action.split('/'
     }
     routesChecked++;
   }
-  assert.equal(routesChecked, 29);
+  assert.equal(routesChecked, 30);
   delete process.env.INTERNAL_API_URL;
   assert.equal(Object.keys(loader()('src/lib/api/upstream.ts').upstreamHeaders(ipRequest({'cf-connecting-ip':'203.0.113.9'}))).length,0);
 
@@ -110,5 +110,7 @@ const context = action => ({ params: Promise.resolve({segments: action.split('/'
   assert.equal(local.headers.get('location'),null);
   const secure = await middleware(new NextRequest('http://localhost:3000/authorization',{headers:{host:'new.athome.ge','cf-visitor':'{"scheme":"https"}'}}));
   assert.equal(secure.headers.get('location'),null,'HTTPS visitors must not loop');
+  const englishRewrite = await middleware(new NextRequest('http://localhost:3000/products/monitor/old', { headers: { host: 'localhost:3000', 'x-lang': 'en' } }));
+  assert.equal(englishRewrite.headers.get('x-middleware-request-x-lang'), 'en', 'English survives the internal rewrite pass');
   console.log('PASS: token redaction and cookie flags/rotation/legacy/logout/401/429; CSRF; client IP trust and public fallback; HTTPS redirect without loops.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

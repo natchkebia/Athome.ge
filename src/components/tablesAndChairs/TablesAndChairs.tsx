@@ -10,6 +10,7 @@ export default function TablesAndChairs({ initialProducts }: TablesAndChairsProp
     <StorefrontCategoryProductSection
       icon="/icons/Table.svg"
       title="მაგიდები და სავარძლები"
+      href="/gaming/tables-and-chairs"
       categorySlugs={["table", "gaming-chair"]}
       initialProducts={initialProducts}
     />

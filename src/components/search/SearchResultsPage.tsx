@@ -9,6 +9,9 @@ import EmptyState from "@/components/products/EmptyState";
 import DynamicProductFilter, {
   type DynamicFilterValues,
 } from "@/components/products/DynamicProductFilter";
+import { useMobileProductLayout } from "@/components/products/useMobileProductLayout";
+import MobileFilterToolbar from "@/components/products/MobileFilterToolbar";
+import { dynamicFilterChips } from "@/components/products/dynamicFilterChips";
 import ProductSortBar from "@/components/products/ProductSortBar";
 import ProductPagination, {
   PRODUCTS_PER_PAGE,
@@ -60,8 +63,8 @@ export default function SearchResultsPage({
     sort: "default",
   });
   const { currentPage, setCurrentPage } = usePaginationPage();
-  const [mobilePage, setMobilePage] = useState(1);
   const [view, setView] = useState<"grid" | "list">("grid");
+  const productLayout = useMobileProductLayout(view);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const { wishlistProductIds, toggleWishlist, addToCart } = useCommerce();
@@ -179,12 +182,6 @@ export default function SearchResultsPage({
   }, [data, sortFilters.sort, filterValues.discountedOnly]);
   const pageStart = (currentPage - 1) * PRODUCTS_PER_PAGE;
   const visibleProducts = products.slice(pageStart, pageStart + PRODUCTS_PER_PAGE);
-  const mobilePageSize = 4;
-  const mobilePageStart = (mobilePage - 1) * mobilePageSize;
-  const mobileVisibleProducts = products.slice(
-    mobilePageStart,
-    mobilePageStart + mobilePageSize
-  );
   const breadcrumbs = [{ label: "მთავარი გვერდი", href: "/" }, { label: "ძებნა" }];
 
   if (loading && !data) return <AtHomeLoader variant="page" />;
@@ -193,7 +190,7 @@ export default function SearchResultsPage({
   return (
     <>
       <Breadcrumb items={breadcrumbs} />
-      <section className={styles.mobileResults}>
+      {recentSearches.length > 0 && <section className={styles.mobileResults}>
         <div className={styles.mobileHistoryHeader}>
           <strong>მოძებნილი</strong>
           <button type="button" onClick={clearRecentSearches}>
@@ -224,46 +221,7 @@ export default function SearchResultsPage({
           ))}
         </div>
 
-        <div className={styles.mobileFoundHeader}>
-          <strong>ნაპოვნი პროდუქტი</strong>
-          <span>{products.length} პროდუქტი</span>
-        </div>
-
-        <label className={styles.mobileDiscountFilter}>
-          <input
-            type="checkbox"
-            checked={Boolean(filterValues.discountedOnly)}
-            onChange={(event) => {
-              setFilterValues((current) => ({ ...current, discountedOnly: event.target.checked }));
-              setCurrentPage(1);
-              setMobilePage(1);
-            }}
-          />
-          მხოლოდ ფასდაკლებულები
-        </label>
-
-        {loading ? (
-          <AtHomeLoader variant="section" />
-        ) : visibleProducts.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <div className={styles.mobileProductList}>
-            {mobileVisibleProducts.map((item) => (
-              <Link key={`${item.slug}-${item.id}`} href={`/products/search/${item.slug}`}>
-                <img src={item.image} alt={item.title} />
-                <span>{item.title}</span>
-              </Link>
-            ))}
-          </div>
-        )}
-
-        <ProductPagination
-          currentPage={mobilePage}
-          totalItems={products.length}
-          pageSize={mobilePageSize}
-          onPageChange={setMobilePage}
-        />
-      </section>
+      </section>}
 
       <div className={`${layout.container} site-wrapper ${styles.desktopResults}`}>
         <div className={`${layout.sidebar} ${layout.desktopSidebar}`}>
@@ -276,12 +234,15 @@ export default function SearchResultsPage({
               onChange={(values) => {
                 setFilterValues(values);
                 setCurrentPage(1);
-                setMobilePage(1);
               }}
             />
           )}
         </div>
         <div className={layout.content}>
+          <MobileFilterToolbar title={query || "ყველა პროდუქტი"} count={products.length} sort={sortFilters.sort}
+            onSort={sort => { setSortFilters(current => ({ ...current, sort })); setCurrentPage(1); }}
+            open={mobileFiltersOpen} onToggle={() => setMobileFiltersOpen(open => !open)} disabled={!schema}
+            {...dynamicFilterChips(schema, filterValues, priceBounds, values => { setFilterValues(values); setCurrentPage(1); })} />
           <header className={styles.header}>
             <div><span className={styles.eyebrow}>ძებნის შედეგები</span><h1>{query || "ყველა პროდუქტი"}</h1></div>
             <p>{products.length} პროდუქტი მოიძებნა</p>
@@ -320,16 +281,15 @@ export default function SearchResultsPage({
                 onChange={(values) => {
                   setFilterValues(values);
                   setCurrentPage(1);
-                  setMobilePage(1);
-                }}
+                  }}
               />
             </div>
           )}
           {loading ? <AtHomeLoader variant="section" /> : visibleProducts.length === 0 ? <EmptyState /> : (
-            <div className={`${layout.grid} ${view === "list" ? layout.gridListView : ""}`}>
+            <div className={`${layout.grid} ${productLayout === "list" ? layout.gridListView : ""}`}>
               {visibleProducts.map((item) => (
                 <Link key={`${item.slug}-${item.id}`} href={`/products/search/${item.slug}`} className={styles.cardLink}>
-                  <DiscountCard {...item} id={String(item.id)} layout={view} isWishlisted={wishlistProductIds.has(item.id)} onToggleWishlist={(id) => toggleWishlist(Number(id))} onAddToCart={(id) => addToCart(Number(id))} />
+                  <DiscountCard mobileCompact {...item} id={String(item.id)} layout={productLayout} isWishlisted={wishlistProductIds.has(item.id)} onToggleWishlist={(id) => toggleWishlist(Number(id))} onAddToCart={(id) => addToCart(Number(id))} />
                 </Link>
               ))}
             </div>

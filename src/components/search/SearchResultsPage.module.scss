@@ -110,13 +110,15 @@
 
 @media (max-width: 560px) {
   .desktopResults {
-    display: none !important;
+    display: flex;
   }
+
+  .header, .suggestions, .sortbar { display: none; }
 
   .mobileResults {
     display: block;
     width: 100%;
-    padding: 0 12px 28px;
+    padding: 0 12px 8px;
   }
 
   .mobileHistoryHeader,

@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp } from "react-bootstrap-icons";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 
 interface ProductFilterProps {
+  basicOnly?: boolean;
   filters: {
     price: [number, number];
     brands: string[];
@@ -23,6 +24,7 @@ interface ProductFilterProps {
 export default function ProductFilter({
   filters,
   onChange,
+  basicOnly = false,
 }: ProductFilterProps) {
   const en = useStorefrontLocale() === "en";
   const allBrands = ["Asus", "Dell", "Lenovo", "Gigabyte", "Alienware"];
@@ -245,7 +247,7 @@ export default function ProductFilter({
           </div>
         </div>
 
-        <div className={styles.dropdownWraper}>
+        {!basicOnly && <div className={styles.dropdownWraper}>
           {renderDropdown(en ? "Brand" : "ბრენდი", "brands", allBrands)}
           {renderDropdown(en ? "Condition" : "მდგომარეობა", "condition", allCondition)}
           {renderDropdown(en ? "Processor type" : "პროცესორის ტიპი", "processor", allProcessorTypes)}
@@ -253,7 +255,7 @@ export default function ProductFilter({
           {renderDropdown(en ? "Graphics card" : "ვიდეო ბარათი", "gpu", allVideoCard)}
           {renderDropdown(en ? "Color" : "ფერი", "color", allColor)}
           {renderDropdown(en ? "Screen size" : "ეკრანის ზომა", "screen", allScreenSize, true)}
-        </div>
+        </div>}
       </div>
     </div>
   );

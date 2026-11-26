@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { localizedPath } from "@/lib/i18n/locale";
 import type { StorefrontProduct } from "@/lib/api/storefront";
 import { mapStorefrontProductToCard } from "@/lib/storefront/products";
 import { selectMobileDeals } from "@/lib/storefront/dailyDeals";
@@ -42,7 +43,7 @@ export default function MobileDeals({ products, dailyOffers = [] }: {
             <circle cx="7.5" cy="8" r="1" />
           </svg>
         </span>
-        <h2>{en ? "Discounts" : "ფასდაკლებები"}</h2>
+        <h2><Link href={localizedPath("/discounts", en ? "en" : "ka")}>{en ? "Discounts" : "ფასდაკლებები"}</Link></h2>
         {featured && <div className={styles.timer} role="timer" aria-label={remaining === null
           ? (en ? "Offer end time is not available" : "შეთავაზების დასრულების დრო ჯერ არ არის მითითებული")
           : (en ? `${time[0]} hours, ${time[1]} minutes, ${time[2]} seconds left`

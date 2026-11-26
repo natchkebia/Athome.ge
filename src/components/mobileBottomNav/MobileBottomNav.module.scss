@@ -55,8 +55,13 @@
   }
 
   .label {
+    display: none;
     font-size: 13px;
     line-height: 16px;
+  }
+
+  .alwaysVisible {
+    display: block;
   }
 
   .badge {
@@ -73,5 +78,70 @@
     place-items: center;
     font-size: 12px;
     font-weight: 700;
+  }
+}
+
+@media (max-width: 560px) {
+  .nav {
+    padding-inline: 8px;
+    box-shadow: 0 -3px 12px rgba(32, 78, 81, 0.04);
+  }
+
+  .item {
+    position: relative;
+    gap: 5px;
+    color: #606771;
+  }
+
+  .iconWrap {
+    width: 52px;
+    height: 32px;
+    border-radius: 999px;
+    img { width: 25px; height: 25px; }
+  }
+
+  .label {
+    display: block;
+    font-size: clamp(10px, 2.8vw, 12px);
+    line-height: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .active {
+    color: #087f8b;
+
+    &::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 42px;
+      height: 3px;
+      border-radius: 0 0 5px 5px;
+      background: currentColor;
+    }
+
+    .iconWrap { background: #e3f4f6; }
+  }
+
+  .sale {
+    color: #c71d42;
+    .iconWrap {
+      background: #ffedf2;
+      img {
+        filter: brightness(0) saturate(100%) invert(22%) sepia(92%) saturate(2378%) hue-rotate(331deg) brightness(87%) contrast(91%);
+      }
+    }
+  }
+
+  .badge {
+    top: -5px;
+    right: 2px;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 4px;
+    border: 2px solid #fff;
+    font-size: 10px;
+    background: #c71d42;
   }
 }

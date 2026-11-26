@@ -221,3 +221,10 @@
     width: min(184px, calc(100% - 28px));
   }
 }
+
+.promotionContainer > .slideLink { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.promotionContainer > .title { pointer-events: none; }
+.promotionContainer > .sliderContent { flex: 1; pointer-events: none; }
+.sliderContent .arrow, .sliderContent .promotionLink { pointer-events: auto; }
+.promotionContainer > .dots { margin: 0 0 24px; }
+.dot { padding: 0; border: 0; }

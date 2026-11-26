@@ -14,8 +14,13 @@ export type StorefrontBanner = {
 };
 
 export type StorefrontPromotionBanner = {
-  title?: string;
+  id?: number;
+  title?: string | null;
+  subtitle?: string | null;
+  ctaLabel?: string | null;
+  sortOrder?: number;
   imageUrl?: string;
+  mobileImageUrl?: string;
   linkUrl?: string;
   endsAt?: string;
 };
@@ -76,11 +81,14 @@ export type StorefrontCategory = {
   subCategories: {
     name: string;
     slug: string;
+    iconUrl?: string;
     imageUrl?: string;
     productCount: number;
     miniCategories: {
       name: string;
       slug: string;
+      iconUrl?: string;
+      imageUrl?: string;
     }[];
   }[];
   seo?: {

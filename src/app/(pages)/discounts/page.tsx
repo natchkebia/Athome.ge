@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import styles from "../products/[category]/products.module.scss";
 import filterStyles from "@/components/discount/DealsCategoryFilter.module.scss";
+import { useMobileProductLayout } from "@/components/products/useMobileProductLayout";
+import MobileFilterToolbar from "@/components/products/MobileFilterToolbar";
 import DiscountCard from "@/components/discount/DiscountCard";
 import DealsCategoryFilter from "@/components/discount/DealsCategoryFilter";
 import ProductPagination, { PRODUCTS_PER_PAGE } from "@/components/products/ProductPagination";
@@ -32,7 +34,9 @@ export default function DiscountsPage() {
   const [loading, setLoading] = useState(true);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [sort, setSort] = useState("default");
   const [view, setView] = useState<"grid" | "list">("grid");
+  const productLayout = useMobileProductLayout(view);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
@@ -113,10 +117,19 @@ export default function DiscountsPage() {
 
   const totalCount = matchingProducts.length;
 
+  const sortedProducts = useMemo(() => {
+    const result = [...matchingProducts];
+    if (sort === "price-asc") result.sort((a,b) => (a.newPrice ?? 0) - (b.newPrice ?? 0));
+    if (sort === "price-desc") result.sort((a,b) => (b.newPrice ?? 0) - (a.newPrice ?? 0));
+    if (sort === "a-z") result.sort((a,b) => a.title.localeCompare(b.title));
+    if (sort === "z-a") result.sort((a,b) => b.title.localeCompare(a.title));
+    return result;
+  }, [matchingProducts, sort]);
+
   const products = useMemo(() => {
     const start = (currentPage - 1) * PRODUCTS_PER_PAGE;
-    return matchingProducts.slice(start, start + PRODUCTS_PER_PAGE);
-  }, [currentPage, matchingProducts]);
+    return sortedProducts.slice(start, start + PRODUCTS_PER_PAGE);
+  }, [currentPage, sortedProducts]);
 
   const categoryNames = useMemo(() => new Map(visibleCategories.map((category) => [category.slug, category.name])), [visibleCategories]);
   const updateCategories = (slugs: string[]) => {
@@ -148,6 +161,10 @@ export default function DiscountsPage() {
         </div>
 
         <div className={styles.content}>
+          <MobileFilterToolbar title={en ? "Discounts" : "ფასდაკლებები"} count={totalCount} sort={sort} onSort={next => { setSort(next); setCurrentPage(1); }}
+            open={mobileFiltersOpen} onToggle={() => setMobileFiltersOpen(open => !open)} disabled={categoriesLoading}
+            applied={selectedSlugs.map(slug => ({ id: slug, label: categoryNames.get(slug) ?? slug, onClick: () => updateCategories(selectedSlugs.filter(s => s !== slug)) }))}
+            quick={visibleCategories.filter(c => !selectedSlugs.includes(c.slug)).slice(0, 6).map(c => ({ id: c.slug, label: c.name, onClick: () => updateCategories([...selectedSlugs, c.slug]) }))} />
           <div className={styles.sortbarWrapper}>
             <span className={filterStyles.resultsCount}>{en ? "Found" : "ნაპოვნია"} <strong>{totalCount}</strong> {en ? "deals" : "ფასდაკლება"}</span>
             <button type="button" className={`${styles.mobileFilterButton} ${mobileFiltersOpen ? styles.mobileFilterButtonActive : ""}`} onClick={() => setMobileFiltersOpen((open) => !open)} aria-label={en ? "Toggle category filters" : "კატეგორიების ფილტრის გახსნა"} aria-expanded={mobileFiltersOpen}>
@@ -173,10 +190,10 @@ export default function DiscountsPage() {
           )}
 
           {loading ? <AtHomeLoader variant="section" /> : loadFailed || products.length === 0 ? <EmptyState /> : (
-            <div className={`${styles.grid} ${view === "list" ? styles.gridListView : ""}`}>
+            <div className={`${styles.grid} ${productLayout === "list" ? styles.gridListView : ""}`}>
               {products.map((item) => (
                 <Link key={item.id} href={`/products/${item.category}/${item.slug}`} className={styles.cardLink} style={{ textDecoration: "none", color: "inherit" }}>
-                  <DiscountCard {...item} id={String(item.id)} layout={view} isWishlisted={wishlistProductIds.has(item.id)} onToggleWishlist={(id) => toggleWishlist(Number(id))} onAddToCart={(id) => addToCart(Number(id))} />
+                  <DiscountCard mobileCompact {...item} id={String(item.id)} layout={productLayout} isWishlisted={wishlistProductIds.has(item.id)} onToggleWishlist={(id) => toggleWishlist(Number(id))} onAddToCart={(id) => addToCart(Number(id))} />
                 </Link>
               ))}
             </div>

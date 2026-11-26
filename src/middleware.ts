@@ -72,7 +72,9 @@ export async function middleware(request: NextRequest) {
   }
 
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("X-Lang", isEnglishPath || savedLocale === "en" ? "en" : "ka");
+  // Preserve English on the internal second pass of an /en rewrite.
+  const isEnglishRewrite = isRewrittenPass && request.headers.get("x-lang") === "en";
+  requestHeaders.set("X-Lang", isEnglishPath || savedLocale === "en" || isEnglishRewrite ? "en" : "ka");
 
   if (isEnglishPath) {
     const rewriteUrl = request.nextUrl.clone();

@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { localizedPath } from "@/lib/i18n/locale";
 import { useEffect, useState } from "react";
 import styles from "./Discount.module.scss";
 import DiscountSlider from "./DiscountSlider";
@@ -109,10 +111,10 @@ export default function Discount({ initialProducts, initialDailyOffers }: Discou
       {availableFilters.length > 0 && <div className={styles.desktopDeals}>
       {/* ზედა ფილტრები — ვიზუალი რჩება */}
       <div className={styles.filtersWrapper}>
-        <div className={styles.left}>
+        <Link href={localizedPath("/discounts", locale)} className={styles.left}>
           <img src="/icons/Percentage.svg" alt="Percentage" />
           <span className={styles.discountText}>{locale === "en" ? "Discounts" : "ფასდაკლება"}</span>
-        </div>
+        </Link>
         <div className={styles.right}>
           {availableFilters.map((filter) => (
             <button
@@ -129,7 +131,7 @@ export default function Discount({ initialProducts, initialDailyOffers }: Discou
       </div>
 
       {/* სლაიდერი — არჩეული კატეგორიის ფასდაკლებები */}
-      {filteredProducts.length > 0 && <DiscountSlider products={filteredProducts} />}
+      {filteredProducts.length > 0 && <DiscountSlider desktopTwoRows products={filteredProducts} />}
       </div>}
     </>
   );

@@ -51,12 +51,31 @@ export type PickupBranch = {
   address: string;
 };
 
+export type BankTransferAccount = {
+  bank: string;
+  accountName: string;
+  iban: string;
+};
+
 export type BankTransferDetails = {
-  bank?: string | null;
-  accountName?: string | null;
-  iban?: string | null;
+  accounts: BankTransferAccount[];
+  paymentReference: string;
+  amount: number;
+  currency: string;
   instructions?: string | null;
 };
+
+export type PaymentOptions = {
+  bankTransfer: {
+    enabled: boolean;
+    instructions?: string | null;
+    accounts: BankTransferAccount[];
+  };
+};
+
+export function getPaymentOptions() {
+  return apiRequest<PaymentOptions>("/api/storefront/payment-options", { useProxy: true });
+}
 
 export type CheckoutResponse = {
   orderId: number;
@@ -154,13 +173,16 @@ export function getShippingQuote(payload: ShippingQuotePayload) {
   });
 }
 
-export function submitCheckout(payload: CheckoutPayload) {
+export async function submitCheckout(payload: CheckoutPayload) {
   // token optional — backend accepts both guest and authenticated checkout.
   const tokens = getStoredAuthTokens();
-  return apiRequest<CheckoutResponse>("/api/storefront/checkout", {
+  const result = await apiRequest<CheckoutResponse>("/api/storefront/checkout", {
     method: "POST",
-    body: JSON.stringify(payload),
+    body: JSON.stringify(payload.paymentMethod === "bankTransfer"
+      ? { ...payload, paymentMethod: 3, selectedBank: "BOG" }
+      : payload),
     token: tokens?.accessToken ?? null,
     useProxy: true,
   });
+  return { ...result, paymentMethod: payload.paymentMethod };
 }

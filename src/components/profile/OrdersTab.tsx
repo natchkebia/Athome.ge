@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import styles from "./OrdersTab.module.scss";
-import { getProfileOrders, type OrdersPagedResult } from "@/lib/api/orders";
+import { getProfileOrders, getOrderPaymentStatus, type OrdersPagedResult } from "@/lib/api/orders";
 import { orderStatusLabel, orderStatusTone } from "./orderStatus";
 import OrderDetail from "./OrderDetail";
 import AtHomeLoader from "../shared/AtHomeLoader";
@@ -38,8 +38,15 @@ export default function OrdersTab() {
     setError(null);
 
     getProfileOrders(page, PAGE_SIZE)
-      .then((res) => {
-        if (active) setData(res);
+      .then(async (res) => {
+        const items = await Promise.all(res.items.map(async order => {
+          if (!order.orderNumber) return order;
+          try {
+            const payment = await getOrderPaymentStatus(order.orderNumber);
+            return { ...order, state: payment.state };
+          } catch { return order; }
+        }));
+        if (active) setData({ ...res, items });
       })
       .catch(() => {
         if (active) setError("შეკვეთების ჩატვირთვა ვერ მოხერხდა");
@@ -108,7 +115,7 @@ export default function OrdersTab() {
                         styles[orderStatusTone(order.status)]
                       }`}
                     >
-                      {orderStatusLabel(order.status)}
+                      {order.state === "awaitingBankTransfer" ? "ელოდება გადარიცხვას" : orderStatusLabel(order.status)}
                     </span>
                   </td>
                   <td>

@@ -15,6 +15,7 @@ import { usePageLoading } from "@/contexts/LoadingContext";
 type StorefrontCategoryProductSectionProps = {
   icon: string;
   title: string;
+  href?: string;
   categorySlug?: string;
   categorySlugs?: string[];
   limit?: number;
@@ -24,9 +25,10 @@ type StorefrontCategoryProductSectionProps = {
 export default function StorefrontCategoryProductSection({
   icon,
   title,
+  href,
   categorySlug,
   categorySlugs,
-  limit = 8,
+  limit = 16,
   initialProducts,
 }: StorefrontCategoryProductSectionProps) {
   const initialMapped = (initialProducts ?? [])
@@ -93,5 +95,5 @@ export default function StorefrontCategoryProductSection({
   if (loading) return null;
   if (products.length === 0) return null;
 
-  return <ProductSection icon={icon} title={title} products={products} />;
+  return <ProductSection desktopTwoRows href={href ?? (categorySlug ? `/products/${encodeURIComponent(categorySlug)}` : undefined)} icon={icon} title={title} products={products} />;
 }

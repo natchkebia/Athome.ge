@@ -56,3 +56,17 @@
   }
 }
 }
+
+@media (max-width: 560px) {
+  .item {
+    height: auto;
+    min-height: 100px;
+    padding: 12px;
+    gap: 10px;
+    img { flex: 0 0 56px; margin-left: 0; object-fit: contain; }
+    .info { flex: 1; min-width: 0; }
+    .info h5 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.4; overflow-wrap: anywhere; }
+    .info h3 { padding: 6px 0; }
+    .prices { flex-wrap: wrap; }
+  }
+}

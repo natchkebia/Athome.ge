@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import styles from "./page.module.scss";
+import BankTransferInstructions from "@/components/checkout/BankTransferInstructions";
 import Step5Complete from "@/components/checkout/Step5Complete";
 import type { CheckoutResponse } from "@/lib/api/checkout";
 import type { FormValues } from "@/components/checkout/Step1Contact";
@@ -73,7 +74,7 @@ function PaymentStatusContent() {
 
   const load = useCallback(async () => {
     const storedSummary = readSummary();
-    setSummary(storedSummary);
+
     const orderNumber =
       searchParams.get("orderNumber") ||
       searchParams.get("order_number") ||
@@ -81,6 +82,7 @@ function PaymentStatusContent() {
       sessionStorage.getItem("pendingOrderNumber") ||
       storedSummary?.result.orderNumber ||
       "";
+    setSummary(storedSummary?.result.orderNumber === orderNumber ? storedSummary : null);
     const email =
       sessionStorage.getItem("pendingOrderEmail") ||
       storedSummary?.contactData?.email ||
@@ -161,8 +163,9 @@ function PaymentStatusContent() {
   if (status.state === "pending") return <StatusCard icon="spinner" title="ვადასტურებთ გადახდას…" text="ბანკის პასუხს ველოდებით. გთხოვთ, არ დახუროთ გვერდი." />;
   if (status.state === "cancelled") return <StatusCard icon="failed" title="შეკვეთა გაუქმებულია" text={`შეკვეთა ${status.orderNumber} გაუქმებულია. ხელახლა გადახდა ამ შეკვეთაზე შეუძლებელია.`} />;
   if (status.state === "awaitingBankTransfer") {
-    const transfer = summary?.result.bankTransferDetails;
-    return <StatusCard icon="pending" title="საბანკო გადარიცხვა" text={`დანიშნულებაში მიუთითეთ შეკვეთის ნომერი: ${status.orderNumber}${transfer?.iban ? ` · IBAN: ${transfer.iban}` : ""}`} />;
+    return <StatusCard icon="pending" title="საბანკო გადარიცხვა" text={`შეკვეთა ${status.orderNumber}`}>
+      <BankTransferInstructions details={status.bankTransfer} orderNumber={status.orderNumber} amount={status.totalAmount} currency={status.currency} />
+    </StatusCard>;
   }
   if (status.state === "installmentPending") {
     const merchant = status.installment?.awaitingMerchantConfirmation;

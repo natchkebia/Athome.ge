@@ -1,6 +1,7 @@
 "use client";
 import React, { useEffect, useMemo, useState } from "react";
 import styles from "./Step4Payment.module.scss";
+import { getPaymentOptions } from "@/lib/api/checkout";
 import TermsModal from "./components/TermsModal";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 
@@ -51,6 +52,8 @@ interface Props {
   submitting?: boolean;
   error?: string | null;
   orderTotal?: number;
+  transferUnavailable?: boolean;
+  contactEmail?: string;
 }
 
 export default function Step4Payment({
@@ -59,14 +62,30 @@ export default function Step4Payment({
   submitting = false,
   error = null,
   orderTotal = 0,
+  transferUnavailable = false,
+  contactEmail = "",
 }: Props) {
   const en = useStorefrontLocale() === "en";
   const [method, setMethod] = useState<PaymentSelection["method"]>("card");
   const [bank, setBank] = useState<string>("tbc");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(contactEmail);
   const [installmentMonths, setInstallmentMonths] = useState(6);
+  const [transferEnabled, setTransferEnabled] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getPaymentOptions().then(options => {
+      if (active) setTransferEnabled(options.bankTransfer?.enabled === true);
+    }).catch(() => { if (active) setTransferEnabled(false); });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    if ((!transferEnabled || transferUnavailable) && method === "bankTransfer") {
+      setMethod("card");
+      setBank("tbc");
+    }
+  }, [transferEnabled, transferUnavailable, method]);
   const splitPaymentEligible = orderTotal >= SPLIT_PAYMENT_MIN_GEL;
   const financingSelected = method === "installment" || method === "splitPayment";
   const availableBanks = useMemo<string[]>(() => {
@@ -137,7 +156,7 @@ export default function Step4Payment({
           )}
         </div>
 
-        <div
+        {transferEnabled && !transferUnavailable && <div
           className={`${styles.methodCard} ${
             method === "bankTransfer" && styles.active
           }`}
@@ -150,7 +169,7 @@ export default function Step4Payment({
               <div className={styles.checkdiv} />
             </div>
           )}
-        </div>
+        </div>}
       </div>
       {method === "card" && availableBanks.length > 0 && (
         <div className={styles.bankList}>
@@ -208,7 +227,7 @@ export default function Step4Payment({
             return (
               <div
                 key={`${option.bank}-${option.method}`}
-                className={`${styles.bank} ${selected ? styles.bankActive : ""} ${disabled ? styles.bankDisabled : ""}`}
+                className={`${styles.bank} ${styles.financingBank} ${selected ? styles.bankActive : ""} ${disabled ? styles.bankDisabled : ""}`}
                 onClick={() => {
                   if (disabled) return;
                   setMethod(option.method);
@@ -255,8 +274,11 @@ export default function Step4Payment({
       {method === "bankTransfer" && (
         <>
           <div className={styles.emailBox}>
-            <label>{en ? "Email address" : "ელ.ფოსტის მისამართი"}</label>
+            <label htmlFor="checkout-transfer-email">{en ? "Email address" : "ელ.ფოსტის მისამართი"}</label>
             <input
+              id="checkout-transfer-email"
+              autoComplete="email"
+              inputMode="email"
               type="email"
               placeholder="example@gmail.com"
               value={email}
@@ -265,13 +287,19 @@ export default function Step4Payment({
           </div>
         </>
       )}
+      {method === "bankTransfer" && (
+        <p className={styles.invoice}>
+          {en ? "The bank-transfer invoice will be sent to the email address you provided." : "გადარიცხვის ინვოისი გამოიგზავნება თქვენ მიერ მითითებულ ელ.ფოსტაზე"}
+        </p>
+      )}
       <div className={styles.termsBox}>
         <input
           type="checkbox"
+          aria-labelledby="checkout-terms-copy"
           checked={acceptedTerms}
           onChange={(e) => setAcceptedTerms(e.target.checked)}
         />
-        <span>
+        <span id="checkout-terms-copy">
           {en ? "Please confirm that you have read and agree to the" : "გთხოვთ, დააჭიროთ აქ, რომ გაეცნოთ და დაეთანხმოთ"}{" "}
           <button
             type="button"
@@ -282,11 +310,6 @@ export default function Step4Payment({
           </button>
         </span>
       </div>
-      {method === "bankTransfer" && (
-        <p className={styles.invoice}>
-          {en ? "The bank-transfer invoice will be sent to the email address you provided." : "გადარიცხვის ინვოისი გამოიგზავნება თქვენ მიერ მითითებულ ელ.ფოსტაზე"}
-        </p>
-      )}
       {error && <p className={styles.errorNotice} role="alert">{error}</p>}
       <button
         className={styles.nextBtn}

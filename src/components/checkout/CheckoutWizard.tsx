@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Step1Contact from "./Step1Contact";
 import Step2Delivery from "./Step2Delivery";
@@ -84,6 +84,18 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
   const { showToast } = useToast();
   const router = useRouter();
   const [step, setStep] = useState(1);
+  const wizardRef = useRef<HTMLDivElement>(null);
+  const previousStep = useRef(1);
+  useEffect(() => {
+    if (previousStep.current === step) return;
+    previousStep.current = step;
+    if (!window.matchMedia("(max-width: 560px)").matches) return;
+    const frame = window.requestAnimationFrame(() => {
+      const top = wizardRef.current?.getBoundingClientRect().top;
+      if (top !== undefined) window.scrollTo({ top: Math.max(0, window.scrollY + top - 16), behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [step]);
   const [orderType, setOrderType] = useState<"store" | "delivery" | null>(null);
   const [pickupBranchCode, setPickupBranchCode] = useState<string | null>(null);
   const [shippingMethodId, setShippingMethodId] = useState<number | null>(null);
@@ -95,6 +107,7 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
     null
   );
   const [orderItems, setOrderItems] = useState(cart.items);
+  const [transferUnavailable, setTransferUnavailable] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [progressRestored, setProgressRestored] = useState(false);
@@ -193,7 +206,9 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
     return {
       customerType: isCompany ? "legal" : "physical",
       fullName,
-      email: contactData?.email ?? payment.email ?? "",
+      email: payment.method === "bankTransfer"
+        ? payment.email?.trim() || contactData?.email || ""
+        : contactData?.email ?? "",
       phone: contactData?.phone ?? "",
       additionalPhone: contactData?.altPhone || null,
       personalId: (isCompany ? contactData?.companyId : contactData?.personalId) || null,
@@ -268,7 +283,7 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
 
       // Phase 3: redirect to bank when a payment URL is returned (happy path —
       // backend already returns the flitt/bank URL).
-      if (result.paymentRedirectUrl) {
+      if (payload.paymentMethod !== "bankTransfer" && result.paymentRedirectUrl) {
         window.location.href = result.paymentRedirectUrl;
         return;
       }
@@ -291,7 +306,12 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
         return;
       }
 
-      await clearCart();
+      // The order already exists; a cart-refresh failure must not offer a second submission.
+      await clearCart().catch(() => undefined);
+      if (result.orderNumber) {
+        router.push(`/payment/result?orderNumber=${encodeURIComponent(result.orderNumber)}`);
+        return;
+      }
       goToStep(5);
     } catch (error) {
       const message =
@@ -305,6 +325,11 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
         error instanceof ApiError
           ? (error.details as { code?: string } | null)?.code
           : undefined;
+      if (code === "BANK_TRANSFER_DISABLED" || code === "BANK_TRANSFER_NOT_CONFIGURED") {
+        setTransferUnavailable(true);
+        setSubmitError(`${message} ${en ? "Please pay by card." : "გთხოვთ, აირჩიოთ ბარათით გადახდა."}`);
+        return;
+      }
       if (code === "EXPRESS_NOT_AVAILABLE") {
         setDeliveryData((current) => current ? { ...current, expressDelivery: false } : current);
         setSubmitError(
@@ -364,7 +389,7 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
   }
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} ref={wizardRef}>
         <div className={styles.paginationWrapper}>
           <StepPagination currentStep={step} totalSteps={5} />
         </div>
@@ -426,6 +451,8 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
             onPrev={() => goToStep(orderType === "store" ? 2 : 3)}
             submitting={submitting || quoteLoading}
             error={submitError}
+            transferUnavailable={transferUnavailable}
+            contactEmail={contactData?.email}
             orderTotal={quote?.total ?? cart.totalPrice}
           />
         )}

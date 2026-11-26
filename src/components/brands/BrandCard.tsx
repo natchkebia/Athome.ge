@@ -21,6 +21,7 @@ export default function BrandCard({ image, alt = "brand" }: BrandCardProps) {
           width={72}
           height={72}
           decoding="async"
+          draggable={false}
           onError={() => {
             setFailed(true);
           }}

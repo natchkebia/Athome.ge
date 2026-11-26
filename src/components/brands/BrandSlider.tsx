@@ -60,6 +60,10 @@ export default function BrandSlider({ initialBrands }: BrandSliderProps) {
   }, [initialBrands]);
 
 
+  useEffect(() => () => {
+    if (autoplayRestartRef.current) clearTimeout(autoplayRestartRef.current);
+  }, []);
+
   const slides = useMemo(
     () =>
       brands.slice(0, HOME_BRAND_LIMIT).map((brand) => ({
@@ -72,36 +76,36 @@ export default function BrandSlider({ initialBrands }: BrandSliderProps) {
   );
   if (slides.length === 0) return null;
 
-  const changeDirection = (reverse: boolean) => {
-    const swiper = swiperRef.current;
-    if (!swiper?.autoplay) return;
-
-    if (autoplayRestartRef.current) {
-      clearTimeout(autoplayRestartRef.current);
-    }
-
-    // Continuous autoplay keeps a long CSS transition active. Freeze it at
-    // its current visual position first so an arrow click is never ignored.
+  const stopAtCurrentPosition = (swiper: SwiperInstance) => {
+    if (autoplayRestartRef.current) clearTimeout(autoplayRestartRef.current);
     const currentTranslate = swiper.getTranslate();
     swiper.autoplay.stop();
     swiper.wrapperEl.style.transitionDuration = "0ms";
     swiper.setTranslate(currentTranslate);
     swiper.updateProgress();
     swiper.animating = false;
+  };
+
+  const restartAutoplay = (swiper: SwiperInstance, delay = 500) => {
+    if (autoplayRestartRef.current) clearTimeout(autoplayRestartRef.current);
+    autoplayRestartRef.current = setTimeout(() => {
+      if (swiper.destroyed) return;
+      swiper.params.speed = 7000;
+      swiper.autoplay.start();
+    }, delay);
+  };
+
+  const changeDirection = (reverse: boolean) => {
+    const swiper = swiperRef.current;
+    if (!swiper?.autoplay) return;
+    stopAtCurrentPosition(swiper);
     swiper.params.autoplay = {
       ...(typeof swiper.params.autoplay === "object" ? swiper.params.autoplay : {}),
       reverseDirection: reverse,
     };
-
-    if (reverse) {
-      swiper.slidePrev(450);
-    } else {
-      swiper.slideNext(450);
-    }
-
-    autoplayRestartRef.current = setTimeout(() => {
-      if (!swiper.destroyed) swiper.autoplay.start();
-    }, 500);
+    if (reverse) swiper.slidePrev(450);
+    else swiper.slideNext(450);
+    restartAutoplay(swiper);
   };
 
   return (
@@ -125,9 +129,19 @@ export default function BrandSlider({ initialBrands }: BrandSliderProps) {
           onSwiper={(swiper) => { swiperRef.current = swiper; }}
           loop={slides.length > 6}
           speed={7000}
+          grabCursor
+          simulateTouch
+          threshold={6}
+          preventClicks
+          preventClicksPropagation
+          onTouchStart={(swiper) => {
+            stopAtCurrentPosition(swiper);
+            swiper.params.speed = 450;
+          }}
+          onTouchEnd={(swiper) => restartAutoplay(swiper, 650)}
           autoplay={{
             delay: 0,
-            disableOnInteraction: false,
+            disableOnInteraction: true,
             pauseOnMouseEnter: false,
             reverseDirection: false,
           }}
@@ -145,6 +159,7 @@ export default function BrandSlider({ initialBrands }: BrandSliderProps) {
               <Link
                 href={`/products/brand/${brand.slug}`}
                 className={styles.slideLink}
+                draggable={false}
               >
                 <BrandCard image={brand.logoUrl} alt={brand.name} />
               </Link>

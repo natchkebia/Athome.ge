@@ -214,3 +214,9 @@
     height: 100%;
   }
 }
+
+.desktopTwoRows .swiper {
+  :global(.swiper-wrapper) { align-items: stretch; }
+  :global(.swiper-slide) { height: auto !important; }
+  .cardLink { height: 100%; }
+}

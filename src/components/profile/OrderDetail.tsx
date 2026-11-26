@@ -4,11 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import styles from "./OrdersTab.module.scss";
 import {
   getProfileOrderDetail,
+  getOrderPaymentStatus,
+  type OrderPaymentStatus,
   retryOrderPayment,
   type OrderDetail as OrderDetailType,
 } from "@/lib/api/orders";
 import { orderStatusLabel } from "./orderStatus";
 import { normalizeMediaUrl } from "@/lib/storefront/products";
+import BankTransferInstructions from "../checkout/BankTransferInstructions";
 import AtHomeLoader from "../shared/AtHomeLoader";
 import MessengerContactLink from "../shared/MessengerContactLink";
 
@@ -68,6 +71,7 @@ function useCountdown(deadline: string | null) {
 
 export default function OrderDetail({ orderId, onBack }: Props) {
   const [order, setOrder] = useState<OrderDetailType | null>(null);
+  const [payment, setPayment] = useState<OrderPaymentStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -76,11 +80,18 @@ export default function OrderDetail({ orderId, onBack }: Props) {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setPayment(null);
     setError(null);
 
     getProfileOrderDetail(orderId)
-      .then((res) => {
+      .then(async (res) => {
         if (active) setOrder(res);
+        if (res.orderNumber) {
+          try {
+            const status = await getOrderPaymentStatus(res.orderNumber);
+            if (active) setPayment(status);
+          } catch { /* Keep the order accessible if payment status is unavailable. */ }
+        }
       })
       .catch(() => {
         if (active) setError("შეკვეთის ჩატვირთვა ვერ მოხერხდა");
@@ -99,8 +110,8 @@ export default function OrderDetail({ orderId, onBack }: Props) {
 
   const showRetry = useMemo(() => {
     if (!order) return false;
-    return order.status === "paymentFailed";
-  }, [order]);
+    return payment?.state !== "awaitingBankTransfer" && order.status === "paymentFailed";
+  }, [order, payment]);
 
   const countdownExpired = countdown ? countdown.remaining <= 0 : false;
 
@@ -162,9 +173,10 @@ export default function OrderDetail({ orderId, onBack }: Props) {
 
       <div className={styles.detailHeader}>
         <h4>შეკვეთა {order.orderNumber}</h4>
-        <span>{orderStatusLabel(order.status)}</span>
+        <span>{payment?.state === "awaitingBankTransfer" ? "ელოდება გადარიცხვას" : orderStatusLabel(order.status)}</span>
       </div>
 
+      {payment?.state === "awaitingBankTransfer" && <BankTransferInstructions details={payment.bankTransfer} orderNumber={payment.orderNumber} amount={payment.totalAmount} currency={payment.currency} />}
       {order.orderNumber && (
         <MessengerContactLink
           className={styles.orderMessenger}

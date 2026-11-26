@@ -123,6 +123,7 @@
   .track {
     display: grid;
     grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
     grid-auto-columns: calc((100% - 10px) / 2);
     gap: 10px;
     overflow-x: auto;

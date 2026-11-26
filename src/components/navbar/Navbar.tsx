@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./Navbar.module.scss";
+import MobileMenuDrawer from "../mobileNavigation/MobileMenuDrawer";
 import NavbarCategory, { categoryIcon, localCategoryIcon } from "./NavbarCategory";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { getStorefrontCategories, type StorefrontCategory } from "@/lib/api/storefront";
@@ -15,6 +16,7 @@ type NavbarProps = {
 export default function Navbar({ initialCategories }: NavbarProps) {
   const pathname = usePathname();
   const locale = useStorefrontLocale();
+  const [isPhone, setIsPhone] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [mobileCategories, setMobileCategories] = useState<
     StorefrontCategory[]
@@ -25,6 +27,14 @@ export default function Navbar({ initialCategories }: NavbarProps) {
   );
   const [activeMobileCategory, setActiveMobileCategory] =
     useState<StorefrontCategory | null>(null);
+
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 560px)");
+    setIsPhone(query.matches);
+    const update = () => { setIsPhone(query.matches); setIsMenuOpen(false); setActiveMobileCategory(null); };
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     if (initialCategories && initialCategories.length > 0) return;
@@ -61,10 +71,10 @@ export default function Navbar({ initialCategories }: NavbarProps) {
     setActiveMobileCategory(null);
   }, [pathname]);
 
-  const closeMobileMenu = () => {
+  const closeMobileMenu = useCallback(() => {
     setIsMenuOpen(false);
     setActiveMobileCategory(null);
-  };
+  }, []);
 
   const menuItems =
     locale === "en"
@@ -101,6 +111,7 @@ export default function Navbar({ initialCategories }: NavbarProps) {
           }}
           aria-label={locale === "en" ? "Open menu" : "მენიუს გახსნა"}
           aria-expanded={isMenuOpen}
+          aria-controls={isPhone && isMenuOpen ? "mobile-main-menu" : undefined}
         >
           <img src="/icons/Burger.svg" alt="" />
         </button>
@@ -128,7 +139,8 @@ export default function Navbar({ initialCategories }: NavbarProps) {
           })}
         </ul>
 
-        {isMenuOpen && (
+        {isMenuOpen && isPhone && <MobileMenuDrawer categories={mobileCategories} onClose={closeMobileMenu} />}
+        {isMenuOpen && !isPhone && (
           <section
             className={`${styles.mobileCatalog} ${
               activeMobileCategory ? styles.mobileSubcatalog : ""

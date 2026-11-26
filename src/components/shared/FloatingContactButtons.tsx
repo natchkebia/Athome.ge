@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import MessengerContactLink from "./MessengerContactLink";
 import WhatsAppContactLink from "./WhatsAppContactLink";
@@ -7,6 +8,8 @@ import { useContactProduct } from "./ContactProductContext";
 import styles from "./FloatingContactButtons.module.scss";
 
 export default function FloatingContactButtons() {
+  const pathname = usePathname().replace(/^\/en(?=\/|$)/, "");
+  const isCheckout = pathname === "/delivery" || pathname === "/payment/result";
   const locale = useStorefrontLocale();
   const { product } = useContactProduct();
   const whatsappMessage = product
@@ -16,7 +19,7 @@ export default function FloatingContactButtons() {
     : undefined;
 
   return (
-    <div className={styles.floatingChats}>
+    <div className={isCheckout ? `${styles.floatingChats} ${styles.checkoutChats}` : styles.floatingChats}>
       <WhatsAppContactLink locale={locale} message={whatsappMessage} />
       <MessengerContactLink
         context={

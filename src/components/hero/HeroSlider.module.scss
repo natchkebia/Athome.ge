@@ -24,12 +24,9 @@
 
 @media (max-width: 1024px) {
   .hero {
-    display: block;
+    display: flex;
     padding: 0 16px 18px;
     background: #fff;
 
-    > :nth-child(2) {
-      display: none;
-    }
   }
 }

@@ -9,6 +9,9 @@ import CategoryCard from "@/components/categorSection/CategoriCard";
 import DynamicProductFilter, {
   DynamicFilterValues,
 } from "@/components/products/DynamicProductFilter";
+import { useMobileProductLayout } from "@/components/products/useMobileProductLayout";
+import MobileFilterToolbar from "@/components/products/MobileFilterToolbar";
+import { dynamicFilterChips } from "@/components/products/dynamicFilterChips";
 import ProductSortBar from "@/components/products/ProductSortBar";
 import ProductPagination, {
   PRODUCTS_PER_PAGE,
@@ -198,6 +201,7 @@ function ProductsPageInner() {
   const [loading, setLoading] = useState(true);
   const { currentPage, setCurrentPage } = usePaginationPage();
   const [view, setView] = useState<"grid" | "list">("grid");
+  const productLayout = useMobileProductLayout(view);
   const { wishlistProductIds, toggleWishlist, addToCart } = useCommerce();
 
   const params = useParams();
@@ -724,6 +728,10 @@ function ProductsPageInner() {
         </div>
 
         <div className={styles.content}>
+          <MobileFilterToolbar title={categoryDetails?.name || categoryName || category} count={filteredProducts.length}
+            sort={filters.sort} onSort={sort => handleUpdateFilters({ sort })}
+            open={mobileFiltersOpen} onToggle={() => setMobileFiltersOpen(open => !open)} disabled={!filterSchema}
+            {...dynamicFilterChips(filterSchema, dynamicFilters, priceBounds, applyDynamicFilters)} />
           <div className={styles.sortbarWrapper}>
             <ProductSortBar filters={filters} onChange={handleUpdateFilters} />
             {filterSchema && (
@@ -801,7 +809,7 @@ function ProductsPageInner() {
           ) : (
             <div
               className={`${styles.grid} ${
-                view === "list" ? styles.gridListView : ""
+                productLayout === "list" ? styles.gridListView : ""
               }`}
             >
               {visibleProducts.map((item) => (
@@ -812,9 +820,10 @@ function ProductsPageInner() {
                   style={{ textDecoration: "none", color: "inherit" }}
                 >
                   <DiscountCard
+                    mobileCompact
                     {...item}
                     id={String(item.id)}
-                    layout={view}
+                    layout={productLayout}
                     isWishlisted={wishlistProductIds.has(item.id)}
                     onToggleWishlist={(id) => toggleWishlist(Number(id))}
                     onAddToCart={(id) => addToCart(Number(id))}

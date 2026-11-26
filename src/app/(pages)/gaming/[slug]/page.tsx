@@ -6,6 +6,8 @@ import { useParams } from "next/navigation";
 import styles from "../../products/[category]/products.module.scss";
 import DiscountCard from "@/components/discount/DiscountCard";
 import ProductFilter from "@/components/products/ProductFilter";
+import { useMobileProductLayout } from "@/components/products/useMobileProductLayout";
+import MobileFilterToolbar from "@/components/products/MobileFilterToolbar";
 import ProductSortBar from "@/components/products/ProductSortBar";
 import ProductPagination, {
   PRODUCTS_PER_PAGE,
@@ -23,10 +25,14 @@ import {
   isDiscountedProductCard,
   StorefrontProductCard,
 } from "@/lib/storefront/products";
+import { getStorefrontProductsByCategory } from "@/lib/api/storefront";
+import { mapStorefrontProductToCard } from "@/lib/storefront/products";
+import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { useCommerce } from "@/contexts/CommerceContext";
 import { usePaginationPage } from "@/lib/navigation/usePaginationPage";
 
 const SLUG_LABELS: Record<string, string> = {
+  "tables-and-chairs": "მაგიდები და სავარძლები",
   monitor: "გეიმინგ მონიტორი",
   keyboard: "გეიმინგ კლავიატურა",
   laptop: "გეიმინგ ნოუთბუქი",
@@ -57,6 +63,9 @@ function mapCard(card: ConfiguratorProductCard, slug: string): StorefrontProduct
 function GamingResultsInner() {
   const params = useParams();
   const slug = decodeURIComponent(params.slug as string);
+  const locale = useStorefrontLocale();
+  const categoryTitle = slug === "tables-and-chairs" && locale === "en"
+    ? "Desks and chairs" : SLUG_LABELS[slug] || slug;
   const { wishlistProductIds, toggleWishlist, addToCart } = useCommerce();
 
   const [filters, setFilters] = useState({
@@ -77,15 +86,32 @@ function GamingResultsInner() {
   const [filtersActive, setFiltersActive] = useState(false);
   const { currentPage, setCurrentPage } = usePaginationPage();
   const [view, setView] = useState<"grid" | "list">("grid");
+  const productLayout = useMobileProductLayout(view);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
-    getCategoryProductsBySlugs(PERIPHERAL_PARENT_CATEGORY, [slug], PRODUCT_LIMIT)
-      .then((items) => {
+    const request = slug === "tables-and-chairs"
+      ? Promise.all(["table", "gaming-chair"].map(category => getStorefrontProductsByCategory(category, PRODUCT_LIMIT)))
+          .then(groups => {
+            const combined = new Map<number, StorefrontProductCard>();
+            const length = Math.max(...groups.map(group => group.length), 0);
+            for (let index = 0; index < length; index++) {
+              for (const group of groups) {
+                const product = group[index];
+                if (product?.isAvailable && product.stockStatus !== "OutOfStock") {
+                  combined.set(product.id, mapStorefrontProductToCard(product));
+                }
+              }
+            }
+            return [...combined.values()];
+          })
+      : getCategoryProductsBySlugs(PERIPHERAL_PARENT_CATEGORY, [slug], PRODUCT_LIMIT)
+          .then(items => (items ?? []).map(card => mapCard(card, slug)));
+    request.then(items => {
         if (!active) return;
-        setProducts((items ?? []).map((card) => mapCard(card, slug)));
+        setProducts(items);
       })
       .catch(() => {
         if (active) setProducts([]);
@@ -198,7 +224,7 @@ function GamingResultsInner() {
 
   const breadcrumbs = [
     { label: "მთავარი გვერდი", href: "/" },
-    { label: SLUG_LABELS[slug] || slug },
+    { label: categoryTitle },
   ];
 
   if (loading) return <AtHomeLoader variant="page" />;
@@ -216,10 +242,15 @@ function GamingResultsInner() {
       <Breadcrumb items={breadcrumbs} />
       <div className={`${styles.container} site-wrapper`}>
         <div className={`${styles.sidebar} ${styles.desktopSidebar}`}>
-          <ProductFilter filters={filters} onChange={handleUpdateFilters} />
+          <ProductFilter basicOnly={slug === "tables-and-chairs"} filters={filters} onChange={handleUpdateFilters} />
         </div>
 
         <div className={styles.content}>
+          <MobileFilterToolbar title={categoryTitle} count={filteredProducts.length}
+            sort={filters.sort} onSort={sort => handleUpdateFilters({ sort })} open={mobileFiltersOpen} onToggle={() => setMobileFiltersOpen(open => !open)}
+            applied={[...allActiveFilters.map(f => ({ id: `${f.key}:${f.value}`, label: f.value, onClick: () => handleRemoveFilter(f.key, f.value) })),
+              ...(filters.discountedOnly ? [{ id: "discount", label: "ფასდაკლებული", onClick: () => handleUpdateFilters({ discountedOnly: false }) }] : [])]}
+            quick={filters.discountedOnly ? [] : [{ id: "discount", label: "ფასდაკლებული", onClick: () => handleUpdateFilters({ discountedOnly: true }) }]} />
           <div className={styles.sortbarWrapper}>
             <ProductSortBar filters={filters} onChange={handleUpdateFilters} />
             <button
@@ -257,7 +288,7 @@ function GamingResultsInner() {
 
           {mobileFiltersOpen && (
             <div className={styles.mobileFilterPanel}>
-              <ProductFilter filters={filters} onChange={handleUpdateFilters} />
+              <ProductFilter basicOnly={slug === "tables-and-chairs"} filters={filters} onChange={handleUpdateFilters} />
             </div>
           )}
 
@@ -284,7 +315,7 @@ function GamingResultsInner() {
           ) : (
             <div
               className={`${styles.grid} ${
-                view === "list" ? styles.gridListView : ""
+                productLayout === "list" ? styles.gridListView : ""
               }`}
             >
               {visibleProducts.map((item) => (
@@ -295,9 +326,10 @@ function GamingResultsInner() {
                   style={{ textDecoration: "none", color: "inherit" }}
                 >
                   <DiscountCard
+                    mobileCompact
                     {...item}
                     id={String(item.id)}
-                    layout={view}
+                    layout={productLayout}
                     isWishlisted={wishlistProductIds.has(item.id)}
                     onToggleWishlist={(id) => toggleWishlist(Number(id))}
                     onAddToCart={(id) => addToCart(Number(id))}

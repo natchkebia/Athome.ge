@@ -1,0 +1,29 @@
+.toolbar { display: none; }
+
+@media (max-width: 560px) {
+  :global(body):has(.toolbar) { overflow-x: clip; }
+  .toolbar { display: block; width: 100%; min-width: 0; color: #1a1d21; position: sticky; top: 0; z-index: 40; background: #fff; padding-top: 4px; box-shadow: 0 6px 12px -10px rgba(0, 0, 0, .25); }
+  .heading {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 14px;
+    h1 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.3; min-width: 0; }
+    > span { flex: none; color: #5b626b; font-size: 12px; }
+  }
+  .controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-bottom: 10px; }
+  .filterButton {
+    display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; min-width: 0;
+    border: 0; border-radius: 12px; background: #0b7880; color: #fff; font: inherit; font-size: 15px; font-weight: 700;
+    box-shadow: 0 6px 14px rgba(11, 120, 128, .2); cursor: pointer;
+    &:disabled { opacity: .5; cursor: default; }
+    &:focus-visible { outline: 2px solid #0b7880; outline-offset: 3px; }
+  }
+  .count { min-width: 22px; height: 22px; padding: 0 6px; display: grid; place-items: center; border-radius: 11px; background: #fff; color: #0b7880; font-size: 12px; }
+  .chips {
+    display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; border-bottom: 1px solid #eef0f2; scrollbar-width: none;
+    &::-webkit-scrollbar { display: none; }
+    button {
+      display: inline-flex; align-items: center; gap: 6px; flex: none; height: 36px; padding: 0 14px;
+      border-radius: 18px; border: 1px solid #d5dadf; background: white; color: #3a4048; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer;
+    }
+    button.applied { padding-right: 8px; border-color: #0b7880; background: #e8f6f7; color: #0b6970; font-weight: 600; }
+  }
+}

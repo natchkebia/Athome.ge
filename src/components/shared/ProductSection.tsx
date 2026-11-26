@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { localizedPath } from "@/lib/i18n/locale";
 import styles from "./ProductSection.module.scss";
 import DiscountSlider from "../discount/DiscountSlider";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
@@ -18,7 +20,9 @@ interface Product {
 interface ProductSectionProps {
   icon: string;
   title: string;
+  href?: string;
   products: Product[];
+  desktopTwoRows?: boolean;
   compact?: boolean;
   flush?: boolean;
   fixedCardSize?: boolean;
@@ -28,7 +32,9 @@ interface ProductSectionProps {
 export default function ProductSection({
   icon,
   title,
+  href,
   products,
+  desktopTwoRows = false,
   compact = false,
   flush = false,
   fixedCardSize = false,
@@ -48,16 +54,16 @@ export default function ProductSection({
   const visibleTitle = locale === "en" ? englishTitles[title] ?? title : title;
   return (
     <div className={styles.section}>
-      <div
-        className={`${styles.sectionHeader} ${
-          compact ? styles.compactHeader : ""
-        }`}
-      >
-        <img src={icon} alt={visibleTitle} />
+      {href ? <Link href={localizedPath(href, locale)} className={`${styles.sectionHeader} ${styles.headerLink} ${compact ? styles.compactHeader : ""}`}>
+        <img src={icon} alt="" />
         <span className={styles.sectionTitle}>{visibleTitle}</span>
-      </div>
+      </Link> : <div className={`${styles.sectionHeader} ${compact ? styles.compactHeader : ""}`}>
+        <img src={icon} alt="" />
+        <span className={styles.sectionTitle}>{visibleTitle}</span>
+      </div>}
 
       <DiscountSlider
+        desktopTwoRows={desktopTwoRows}
         compact={compact}
         flush={flush}
         fixedCardSize={fixedCardSize}
