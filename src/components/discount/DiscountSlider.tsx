@@ -9,6 +9,7 @@ import "swiper/css/navigation";
 import "swiper/css/grid";
 import styles from "./DiscountSlider.module.scss";
 import DiscountCard from "./DiscountCard";
+import { useDragClickGuard } from "@/lib/ui/useDragClickGuard";
 import { useCommerce } from "@/contexts/CommerceContext";
 
 interface Product {
@@ -49,6 +50,7 @@ export default function DiscountSlider({
     deferOffscreenImages ? -1 : Number.POSITIVE_INFINITY,
   );
   const sliderRef = useRef<HTMLDivElement>(null);
+  const dragClickGuard = useDragClickGuard();
   const sliderId = useId().replace(/:/g, "");
   const { wishlistProductIds, toggleWishlist, addToCart } = useCommerce();
 
@@ -124,9 +126,14 @@ export default function DiscountSlider({
         </div>
       </div>
 
-      <div className={styles.swiperViewport}>
+      <div className={styles.swiperViewport} {...dragClickGuard}>
         <Swiper
           modules={[Navigation, Grid]}
+          grabCursor
+          simulateTouch
+          threshold={6}
+          preventClicks
+          preventClicksPropagation
           grid={{ rows: 1, fill: "row" }}
           navigation={{
             nextEl: `.discount-next-${sliderId}`,
@@ -183,6 +190,7 @@ export default function DiscountSlider({
                 <Link
                   href={`/products/${item.category}/${item.slug}`}
                   className={styles.cardLink}
+                  draggable={false}
                 >
                   <DiscountCard
                     mobileSlider

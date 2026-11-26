@@ -8,6 +8,7 @@ import type { Swiper as SwiperInstance } from "swiper";
 import "swiper/css";
 import styles from "./BrandSlider.module.scss";
 import BrandCard from "./BrandCard";
+import { useDragClickGuard } from "@/lib/ui/useDragClickGuard";
 import {
   getStorefrontBrands,
   StorefrontBrand,
@@ -32,7 +33,7 @@ export default function BrandSlider({ initialBrands }: BrandSliderProps) {
       : []
   );
   const swiperRef = useRef<SwiperInstance | null>(null);
-  const dragGestureRef = useRef<{ pointerId: number; x: number; y: number; moved: boolean } | null>(null);
+  const dragClickGuard = useDragClickGuard();
   const autoplayRestartRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -115,33 +116,7 @@ export default function BrandSlider({ initialBrands }: BrandSliderProps) {
 
       <div
         className={styles.sliderShell}
-        onPointerDownCapture={(event) => {
-          dragGestureRef.current = event.button === 0
-            ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY, moved: false }
-            : null;
-        }}
-        onPointerMoveCapture={(event) => {
-          const gesture = dragGestureRef.current;
-          if (gesture?.pointerId === event.pointerId &&
-              Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= 6) {
-            gesture.moved = true;
-          }
-        }}
-        onPointerUpCapture={(event) => {
-          const gesture = dragGestureRef.current;
-          if (gesture?.pointerId === event.pointerId &&
-              Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) >= 6) {
-            gesture.moved = true;
-          }
-        }}
-        onClickCapture={(event) => {
-          // Keep this until the next pointer down: Swiper may reset allowClick
-          // before the browser dispatches the link's click after a drag.
-          if (dragGestureRef.current?.moved && event.detail !== 0) {
-            event.preventDefault();
-            event.stopPropagation();
-          }
-        }}
+        {...dragClickGuard}
       >
         <button
           className={`${styles.navigationButton} ${styles.previous}`}
