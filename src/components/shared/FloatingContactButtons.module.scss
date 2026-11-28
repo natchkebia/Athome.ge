@@ -12,7 +12,16 @@
 @media (max-width: 1024px) {
   .floatingChats {
     right: 16px;
-    bottom: calc(88px + var(--compare-bar-height, 0px) + env(safe-area-inset-bottom));
+    bottom: calc(88px + var(--product-purchase-bar-height, 0px) + var(--compare-bar-height, 0px) + env(safe-area-inset-bottom));
     gap: 10px;
+  }
+}
+
+@media (max-width: 560px) {
+  .productChats {
+    left: auto;
+    right: 12px;
+    bottom: calc(109px + env(safe-area-inset-bottom));
+    z-index: 8101;
   }
 }

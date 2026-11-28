@@ -16,7 +16,7 @@ export default function FloatingContactButtons() {
     : undefined;
 
   return (
-    <div className={styles.floatingChats}>
+    <div className={`${styles.floatingChats} ${product ? styles.productChats : ""}`}>
       <WhatsAppContactLink locale={locale} message={whatsappMessage} />
       <MessengerContactLink
         context={

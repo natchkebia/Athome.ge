@@ -27,7 +27,7 @@ export default function ProductDetailContent({ product, category, slug }: {
     setContactProduct({ name: product.name, sku: product.sku, url: url.toString() });
 
     return () => setContactProduct(null);
-  }, [product?.name, product?.sku, setContactProduct]);
+  }, [product?.name, product?.sku, category, slug, setContactProduct]);
 
   const productType = product.subCategory ?? product.category;
   const breadcrumbs = [

@@ -167,6 +167,24 @@ export default function ProductDetail({
   const [isShortDescriptionOverflowing, setIsShortDescriptionOverflowing] =
     useState(false);
   const shortDescriptionRef = useRef<HTMLDivElement>(null);
+  const mobilePurchaseBarRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const bar = mobilePurchaseBarRef.current;
+    if (!bar) return;
+    const root = document.documentElement;
+    const updateHeight = () => {
+      root.style.setProperty("--product-purchase-bar-height", `${bar.getBoundingClientRect().height}px`);
+    };
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(bar);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--product-purchase-bar-height");
+    };
+  }, []);
+
   const { addToCart } = useCommerce();
   const { toggleCompare, compareIds, maxItems } = useCompare();
   const { showToast } = useToast();
@@ -786,7 +804,7 @@ export default function ProductDetail({
         />
       )}
 
-      <div className={styles.mobilePurchaseBar}>
+      <div ref={mobilePurchaseBarRef} className={styles.mobilePurchaseBar}>
         <div className={styles.mobilePriceBlock}>
           <div className={styles.mobilePrices}>
             <span className={styles.mobileNewPrice}>
