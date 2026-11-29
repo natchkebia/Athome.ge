@@ -19,7 +19,7 @@ a.card:focus-visible { outline: 2px solid #0b7880; outline-offset: 3px; }
   .text h3 { font-size: 17px; }
   .text p { font-size: 12px; }
 }
-@media (max-width: 560px) {
+@media (max-width: 1024px) {
   .section { margin-top: 4px; margin-bottom: 36px; padding-inline: 16px; }
   .section h2 { font-size: 25px; margin-bottom: 16px; }
   .subtitle { display: none; }
@@ -31,4 +31,11 @@ a.card:focus-visible { outline: 2px solid #0b7880; outline-offset: 3px; }
   .card img { width: 38%; height: 100%; right: 0; }
   .tone1 img { width: 60%; height: 110%; right: -8%; }
   .action { display: none; }
+}
+
+@media (min-width: 561px) and (max-width: 1024px) {
+  .grid { gap: 16px; }
+  .card { min-height: 160px; padding: 24px; }
+  .text h3 { font-size: 24px; }
+  .text p { font-size: 16px; }
 }

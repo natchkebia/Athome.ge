@@ -2,7 +2,7 @@
   display: none;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 1024px) {
   .section {
     display: block;
     margin: 0 16px 32px;
@@ -170,4 +170,15 @@
     .timer { gap: 3px; span { min-width: 23px; font-size: 12px; } }
     .featured { gap: 8px; padding: 10px; }
   }
+}
+
+@media (min-width: 561px) and (max-width: 1024px) {
+  .section { padding: 24px; margin-bottom: 40px; }
+  .featured { gap: 20px; padding: 16px; }
+  .featuredImage { width: min(32%, 220px); }
+  .featuredInfo h3 { font-size: 22px; }
+  .track { grid-auto-columns: calc((100% - 32px) / 3); gap: 16px; margin-top: 16px; }
+  .product h3 { font-size: 15px; }
+  .prices strong { font-size: 22px; }
+  .prices del { font-size: 13px; }
 }

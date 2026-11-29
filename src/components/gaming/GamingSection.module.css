@@ -132,7 +132,7 @@
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 1024px) {
   .mobileOnly {
     display: block;
   }
@@ -190,4 +190,14 @@
   .gamingGrid > .gamingCard:last-child span {
     max-width: 70%;
   }
+}
+
+@media (max-width: 1024px) {
+  .gamingGrid { height: auto; }
+  .middleGrid { display: contents; }
+  .wide { grid-column: auto; }
+}
+@media (min-width: 561px) and (max-width: 1024px) {
+  .gamingGrid { gap: 16px; }
+  .gamingCard span { left: 20px; bottom: 20px; font-size: 22px; }
 }

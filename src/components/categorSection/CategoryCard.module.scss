@@ -17,7 +17,7 @@
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 1024px) {
   .cardLink {
     flex: 0 0 330px;
   }
@@ -101,7 +101,7 @@
   display: none;
 }
 
-@media (max-width: 560px) {
+@media (max-width: 1024px) {
   .mobileCompact {
     .regularTitle {
       display: none;
@@ -149,5 +149,12 @@
       font-weight: 600;
       overflow-wrap: anywhere;
     }
+  }
+}
+
+@media (min-width: 561px) and (max-width: 1024px) {
+  .mobileCompact {
+    .image, .placeholder { max-width: 140px; padding: 16px; }
+    .label { font-size: 16px; }
   }
 }

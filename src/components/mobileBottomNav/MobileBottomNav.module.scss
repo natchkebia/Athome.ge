@@ -81,7 +81,7 @@
   }
 }
 
-@media (max-width: 560px) {
+@media (max-width: 1024px) {
   .nav {
     padding-inline: 8px;
     box-shadow: 0 -3px 12px rgba(32, 78, 81, 0.04);
@@ -144,4 +144,9 @@
     font-size: 10px;
     background: #c71d42;
   }
+}
+
+@media (min-width: 561px) and (max-width: 1024px) {
+  .label { font-size: 13px; }
+  .iconWrap { width: 60px; height: 34px; }
 }

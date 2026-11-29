@@ -28,7 +28,7 @@
   .steps li { padding: 9px; }
   .content h2 { font-size: 27px; }
 }
-@media (max-width: 560px) {
+@media (max-width: 1024px) {
   .configuratorSection { margin-top: 40px; padding-inline: 16px; }
   .banner { display: block; min-height: 285px; padding: 27px 22px 22px; border-radius: 26px; background: radial-gradient(ellipse at 90% 10%, rgba(157,31,73,.48), transparent 53%), #0e1722; }
   .eyebrow { border: 0; padding: 0; background: none; font-size: 12px; }
@@ -41,4 +41,12 @@
   .art { position: absolute; top: 24px; right: -8px; width: 45%; height: 155px; z-index: 1; }
   .computer { width: 100%; }
   .gpu, .ram { display: none; }
+}
+
+@media (min-width: 561px) and (max-width: 1024px) {
+  .banner { min-height: 340px; padding: 32px; }
+  .content h2 { font-size: 36px; }
+  .content p { font-size: 18px; }
+  .art { top: 20px; height: 220px; }
+  .button { margin-top: 24px; }
 }
