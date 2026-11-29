@@ -53,6 +53,8 @@ export default function SearchBar() {
       }
     }
 
+    searchRef.current?.querySelector("input")?.blur();
+    setIsDropdownOpen(false);
     setSuggestionsSuppressed(true);
     setSuggestionsOpen(false);
     router.push(searchUrl);
@@ -75,6 +77,8 @@ export default function SearchBar() {
   };
 
   const handleSuggestionClick = (suggestion: StorefrontSearchSuggestion) => {
+    searchRef.current?.querySelector("input")?.blur();
+    setIsDropdownOpen(false);
     setSuggestionsSuppressed(true);
     setSuggestionsOpen(false);
     setSuggestions([]);

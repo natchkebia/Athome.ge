@@ -245,6 +245,8 @@
 
 @media (max-width: 1024px) {
   .searchBar {
+    width: 100%;
+    max-width: none;
     height: 48px;
     min-height: 48px;
     flex-wrap: nowrap;
@@ -289,10 +291,11 @@
     height: 48px;
     padding: 0 10px;
     border-top: 0;
-    font-size: 12px;
+    // Keep iOS from zooming the viewport when the search field receives focus.
+    font-size: 16px;
 
     &::placeholder {
-      font-size: 12px;
+      font-size: 16px;
     }
   }
 
@@ -386,5 +389,18 @@
       color: #10b5c0;
       font-weight: 400;
     }
+  }
+}
+
+@media (min-width: 561px) and (max-width: 1024px) {
+  .dropdown {
+    width: max-content;
+    max-width: 48%;
+    flex: 0 1 auto;
+  }
+
+  .dropdown button {
+    font-size: 14px;
+    padding-inline: 14px;
   }
 }

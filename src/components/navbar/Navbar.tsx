@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import styles from "./Navbar.module.scss";
 import MobileMenuDrawer from "../mobileNavigation/MobileMenuDrawer";
-import NavbarCategory, { categoryIcon, localCategoryIcon } from "./NavbarCategory";
+import NavbarCategory from "./NavbarCategory";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { getStorefrontCategories, type StorefrontCategory } from "@/lib/api/storefront";
 
@@ -16,7 +16,7 @@ type NavbarProps = {
 export default function Navbar({ initialCategories }: NavbarProps) {
   const pathname = usePathname();
   const locale = useStorefrontLocale();
-  const [isPhone, setIsPhone] = useState(false);
+  const [isCompactNavigation, setIsCompactNavigation] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [mobileCategories, setMobileCategories] = useState<
     StorefrontCategory[]
@@ -25,13 +25,11 @@ export default function Navbar({ initialCategories }: NavbarProps) {
       ? initialCategories.filter((category) => category.productCount > 0)
       : []
   );
-  const [activeMobileCategory, setActiveMobileCategory] =
-    useState<StorefrontCategory | null>(null);
 
   useEffect(() => {
-    const query = window.matchMedia("(max-width: 560px)");
-    setIsPhone(query.matches);
-    const update = () => { setIsPhone(query.matches); setIsMenuOpen(false); setActiveMobileCategory(null); };
+    const query = window.matchMedia("(max-width: 1024px)");
+    setIsCompactNavigation(query.matches);
+    const update = () => { setIsCompactNavigation(query.matches); setIsMenuOpen(false); };
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
@@ -68,12 +66,12 @@ export default function Navbar({ initialCategories }: NavbarProps) {
 
   useEffect(() => {
     setIsMenuOpen(false);
-    setActiveMobileCategory(null);
+
   }, [pathname]);
 
   const closeMobileMenu = useCallback(() => {
     setIsMenuOpen(false);
-    setActiveMobileCategory(null);
+
   }, []);
 
   const menuItems =
@@ -107,11 +105,10 @@ export default function Navbar({ initialCategories }: NavbarProps) {
           }`}
           onClick={() => {
             setIsMenuOpen((prev) => !prev);
-            if (isMenuOpen) setActiveMobileCategory(null);
           }}
           aria-label={locale === "en" ? "Open menu" : "მენიუს გახსნა"}
           aria-expanded={isMenuOpen}
-          aria-controls={isPhone && isMenuOpen ? "mobile-main-menu" : undefined}
+          aria-controls={isCompactNavigation && isMenuOpen ? "mobile-main-menu" : undefined}
         >
           <img src="/icons/Burger.svg" alt="" />
         </button>
@@ -139,63 +136,8 @@ export default function Navbar({ initialCategories }: NavbarProps) {
           })}
         </ul>
 
-        {isMenuOpen && isPhone && <MobileMenuDrawer categories={mobileCategories} onClose={closeMobileMenu} />}
-        {isMenuOpen && !isPhone && (
-          <section
-            className={`${styles.mobileCatalog} ${
-              activeMobileCategory ? styles.mobileSubcatalog : ""
-            }`}
-            aria-label={locale === "en" ? "Categories" : "კატეგორიები"}
-          >
-            <div className={styles.mobileCatalogHeader}>
-              {activeMobileCategory ? (
-                <button type="button" onClick={() => setActiveMobileCategory(null)} aria-label={locale === "en" ? "Back" : "უკან"}>
-                  <span className={styles.backArrow}>‹</span>
-                  <span>{activeMobileCategory.name}</span>
-                </button>
-              ) : (
-                <strong>{locale === "en" ? "Categories" : "კატეგორიები"}</strong>
-              )}
-              {!activeMobileCategory && (
-                <button type="button" className={styles.closeCatalog} onClick={closeMobileMenu} aria-label={locale === "en" ? "Close" : "დახურვა"}>
-                  <img src="/icons/Frame 5197.svg" alt="" />
-                </button>
-              )}
-            </div>
+        {isMenuOpen && isCompactNavigation && <MobileMenuDrawer categories={mobileCategories} onClose={closeMobileMenu} />}
 
-            {activeMobileCategory ? (
-              <div className={styles.mobileSubcategoryGrid}>
-                {activeMobileCategory.subCategories.map((sub) => (
-                  <Link key={sub.slug} href={`/products/${encodeURIComponent(sub.slug)}`} onClick={closeMobileMenu}>
-                    {sub.name}
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className={styles.mobileCategoryList}>
-                {mobileCategories.map((category) => {
-                  const opensSubcategoryPage = category.subCategories.length > 0;
-                  return opensSubcategoryPage ? (
-                    <button key={category.slug} type="button" onClick={() => setActiveMobileCategory(category)}>
-                      <span className={styles.categoryIdentity}>
-                        <img src={categoryIcon(category)} alt="" onError={(event) => { event.currentTarget.src = localCategoryIcon(category.slug); }} />
-                        <span>{category.name}</span>
-                      </span>
-                      <span className={styles.categoryArrow}>›</span>
-                    </button>
-                  ) : (
-                    <Link key={category.slug} href={`/products/${encodeURIComponent(category.slug)}`} onClick={closeMobileMenu}>
-                      <span className={styles.categoryIdentity}>
-                        <img src={categoryIcon(category)} alt="" onError={(event) => { event.currentTarget.src = localCategoryIcon(category.slug); }} />
-                        <span>{category.name}</span>
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
       </div>
     </nav>
   );

@@ -131,7 +131,8 @@
     grid-row: 3;
     grid-column: 1;
     justify-self: end;
-    align-self: center;
+    // Search expands the shared grid row; keep the menu in its original top row.
+    align-self: start;
     width: 58px;
     height: 58px;
     border: 0;
