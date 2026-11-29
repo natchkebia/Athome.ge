@@ -10,9 +10,12 @@ function load(file, mocks = {}, globals = {}) {
   } }).outputText;
   vm.runInNewContext(source, { exports: mod.exports, require: name => {
     if (name in mocks) return mocks[name]?.default ? { __esModule: true, ...mocks[name] } : mocks[name];
+    if (name === '@/lib/i18n/useStorefrontLocale') return { useStorefrontLocale: () => 'ka' };
+    if (name === '@/lib/commerce/orderDelivery') return load('src/lib/commerce/orderDelivery.ts');
+    if (name === '@/lib/commerce/paymentSelection') return load('src/lib/commerce/paymentSelection.ts');
     if (/\.(scss|css)$/.test(name)) return { __esModule: true, default: new Proxy({}, { get: (_, name) => name }) };
     throw Error('Unmocked import ' + name);
-  }, URL, URLSearchParams, Response, Headers, AbortSignal, console, ...globals });
+  }, URL, URLSearchParams, Response, Headers, AbortSignal, console, process: { env: {} }, ...globals });
   return mod.exports;
 }
 function walk(node) {

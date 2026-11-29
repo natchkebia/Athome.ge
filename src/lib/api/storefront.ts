@@ -109,7 +109,7 @@ export type StorefrontProduct = {
   oldPrice?: number;
   effectivePrice: number;
   compareAtPrice?: number | null;
-  discountPercent?: number;
+  discountPercent?: number | null;
   currencyCode: string;
   activePromotion?: {
     promotionId: number;
@@ -267,6 +267,7 @@ export type StorefrontProductReviewsResponse = {
 };
 
 export type StorefrontSearchProduct = {
+  discountPercent?: number | null;
   id?: number;
   slug: string;
   name: string;

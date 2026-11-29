@@ -1,3 +1,5 @@
+import WhatsAppContactLink from "./WhatsAppContactLink";
+import { CONTACT_REPLY_HOURS } from "@/lib/contactHours";
 import styles from "./MessengerContactLink.module.scss";
 import {
   buildMessengerUrl,
@@ -26,6 +28,7 @@ export default function MessengerContactLink({
     <div
       className={`${styles.contact} ${floating ? styles.floating : ""} ${className}`.trim()}
     >
+      <div className={styles.links}>
       <a
         className={styles.link}
         href={buildMessengerUrl(context)}
@@ -41,11 +44,11 @@ export default function MessengerContactLink({
         />
         <span>{en ? "Message us on Messenger" : "დაგვიკავშირდით Messenger-ით"}</span>
       </a>
+      {!floating && <WhatsAppContactLink locale={locale} variant="inline" message={context?.type === "order" ? `${en ? "Order" : "შეკვეთა"} ${context.value}` : undefined} />}
+      </div>
       {showHours && !floating && (
         <span className={styles.hours}>
-          {en
-            ? "We reply Monday–Saturday, 11:00–20:00"
-            : "ვპასუხობთ ორშაბათი–შაბათი, 11:00–20:00"}
+          {CONTACT_REPLY_HOURS[locale]}
         </span>
       )}
     </div>

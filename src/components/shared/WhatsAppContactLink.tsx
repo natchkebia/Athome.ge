@@ -5,18 +5,20 @@ import styles from "./WhatsAppContactLink.module.scss";
 type Props = {
   locale?: "ka" | "en";
   message?: string;
+  variant?: "floating" | "inline";
 };
 
 export default function WhatsAppContactLink({
   locale = "ka",
   message,
+  variant = "floating",
 }: Props) {
   const label =
     locale === "en" ? "Message us on WhatsApp" : "დაგვიკავშირდით WhatsApp-ით";
 
   return (
     <a
-      className={styles.link}
+      className={`${styles.link} ${variant === "inline" ? styles.inline : ""}`}
       href={buildWhatsAppUrl(message)}
       target="_blank"
       rel="noopener noreferrer"

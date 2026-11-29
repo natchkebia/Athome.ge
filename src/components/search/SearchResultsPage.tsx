@@ -45,6 +45,7 @@ export default function SearchResultsPage({
   const query = initialQuery.trim();
   const router = useRouter();
   const initializedFor = useRef("");
+  const resultsRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<StorefrontSearchResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [priceBounds, setPriceBounds] = useState<[number, number]>([0, 1]);
@@ -69,6 +70,8 @@ export default function SearchResultsPage({
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const { wishlistProductIds, toggleWishlist, addToCart } = useCommerce();
 
+  const needsAllResults = filterValues.discountedOnly || sortFilters.sort !== "default";
+  const requestPage = needsAllResults ? 1 : currentPage;
   // The discount toggle filters the already loaded products; it does not need a new search request.
   const serverFilterValues = useMemo(() => ({
     price: filterValues.price,
@@ -116,7 +119,7 @@ export default function SearchResultsPage({
         minPrice: priceIsFiltered ? serverFilterValues.price[0] : undefined,
         maxPrice: priceIsFiltered ? serverFilterValues.price[1] : undefined,
         page,
-        pageSize: PAGE_SIZE,
+        pageSize: needsAllResults ? PAGE_SIZE : PRODUCTS_PER_PAGE,
       });
 
     if (!query && !initialCategorySlug && serverFilterValues.brandSlugs.length === 0) {
@@ -126,12 +129,15 @@ export default function SearchResultsPage({
     }
 
     setLoading(true);
-    request(1)
+    request(requestPage)
       .then(async (first) => {
+        if (!needsAllResults) return first;
         const pages = Math.min(first.totalPages || 1, MAX_PAGES);
-        const rest = pages > 1
-          ? await Promise.all(Array.from({ length: pages - 1 }, (_, i) => request(i + 2)))
-          : [];
+        const rest: StorefrontSearchResponse[] = [];
+        for (let start = 2; start <= pages; start += 3) {
+          if (!active) return first;
+          rest.push(...await Promise.all(Array.from({ length: Math.min(3, pages - start + 1) }, (_, i) => request(start + i))));
+        }
         return { ...first, products: [first, ...rest].flatMap((page) => page.products) };
       })
       .then((result) => {
@@ -151,7 +157,7 @@ export default function SearchResultsPage({
       .catch(() => active && setData(null))
       .finally(() => active && setLoading(false));
     return () => { active = false; };
-  }, [serverFilterValues, initialBrandSlug, initialCategorySlug, priceBounds, query]);
+  }, [serverFilterValues, initialBrandSlug, initialCategorySlug, priceBounds, query, requestPage, needsAllResults]);
 
   const schema = useMemo<StorefrontCategoryFilterSet | null>(() => {
     if (!data?.facets) return null;
@@ -180,8 +186,13 @@ export default function SearchResultsPage({
     if (sortFilters.sort === "z-a") result.sort((a, b) => b.title.localeCompare(a.title));
     return result;
   }, [data, sortFilters.sort, filterValues.discountedOnly]);
-  const pageStart = (currentPage - 1) * PRODUCTS_PER_PAGE;
+  const pageStart = needsAllResults ? (currentPage - 1) * PRODUCTS_PER_PAGE : 0;
   const visibleProducts = products.slice(pageStart, pageStart + PRODUCTS_PER_PAGE);
+  const resultCount = needsAllResults ? products.length : data?.totalCount ?? 0;
+  const changePage = (page: number) => {
+    setCurrentPage(page);
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const breadcrumbs = [{ label: "მთავარი გვერდი", href: "/" }, { label: "ძებნა" }];
 
   if (loading && !data) return <AtHomeLoader variant="page" />;
@@ -223,7 +234,7 @@ export default function SearchResultsPage({
 
       </section>}
 
-      <div className={`${layout.container} site-wrapper ${styles.desktopResults}`}>
+      <div className={`${layout.container} site-wrapper ${styles.desktopResults}`} ref={resultsRef} style={{ scrollMarginTop: "180px" }}>
         <div className={`${layout.sidebar} ${layout.desktopSidebar}`}>
           {schema && (
             <DynamicProductFilter
@@ -239,13 +250,13 @@ export default function SearchResultsPage({
           )}
         </div>
         <div className={layout.content}>
-          <MobileFilterToolbar title={query || "ყველა პროდუქტი"} count={products.length} sort={sortFilters.sort}
+          <MobileFilterToolbar title={query || "ყველა პროდუქტი"} count={resultCount} sort={sortFilters.sort}
             onSort={sort => { setSortFilters(current => ({ ...current, sort })); setCurrentPage(1); }}
             open={mobileFiltersOpen} onToggle={() => setMobileFiltersOpen(open => !open)} disabled={!schema}
             {...dynamicFilterChips(schema, filterValues, priceBounds, values => { setFilterValues(values); setCurrentPage(1); })} />
           <header className={styles.header}>
             <div><span className={styles.eyebrow}>ძებნის შედეგები</span><h1>{query || "ყველა პროდუქტი"}</h1></div>
-            <p>{products.length} პროდუქტი მოიძებნა</p>
+            <p>{resultCount} პროდუქტი მოიძებნა</p>
           </header>
           {data.suggestions.length > 0 && (
             <div className={styles.suggestions}>
@@ -296,8 +307,9 @@ export default function SearchResultsPage({
           )}
           <ProductPagination
             currentPage={currentPage}
-            totalItems={products.length}
-            onPageChange={setCurrentPage}
+            totalItems={resultCount}
+            pageSize={PRODUCTS_PER_PAGE}
+            onPageChange={changePage}
           />
         </div>
       </div>

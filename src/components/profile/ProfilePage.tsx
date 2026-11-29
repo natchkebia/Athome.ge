@@ -1,10 +1,10 @@
 "use client";
 
+import { getCheckoutProfile } from "@/lib/api/checkoutProfile";
 import { useEffect, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  getCurrentUser,
   logout as logoutUser,
   uploadProfileAvatar,
   deleteProfileAvatar,
@@ -142,7 +142,7 @@ export default function ProfilePage() {
     let isActive = true;
     setGender(getStoredProfileGender());
 
-    getCurrentUser()
+    getCheckoutProfile()
       .then((currentUser) => {
         if (!isActive) {
           return;

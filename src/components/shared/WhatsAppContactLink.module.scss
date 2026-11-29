@@ -55,3 +55,22 @@
     }
   }
 }
+
+.inline {
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 16px;
+  gap: 10px;
+  border: 1px solid #25d366;
+  border-radius: 10px;
+  background: #fff;
+  color: #3b3f42;
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 590;
+  line-height: 1.35;
+  svg { width: 22px; height: 22px; flex: 0 0 22px; color: #159947; }
+  span { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal; }
+  &:hover, &:focus-visible { color: #159947; transform: none; box-shadow: 0 8px 22px #25d36629; }
+}

@@ -1,4 +1,5 @@
 "use client";
+import { FLITT_WALLETS_ENABLED, type PaymentHint } from "@/lib/commerce/paymentSelection";
 import React, { useEffect, useMemo, useState } from "react";
 import styles from "./Step4Payment.module.scss";
 import { getPaymentOptions } from "@/lib/api/checkout";
@@ -25,10 +26,10 @@ type BankPaymentOptions = Record<
 export const PAYMENT_OPTIONS: BankPaymentOptions = {
   bog: { card: true, installment: true, splitPayment: true },
   tbc: { card: true, installment: true, splitPayment: true },
-  credo: { card: false, installment: true, splitPayment: true },
+  credo: { card: false, installment: true, splitPayment: false },
 };
 
-const CARD_OPTIONS = ["tbc", "bog", "flitt"] as const;
+const CARD_OPTIONS = ["flitt", "bog"] as const;
 
 const FLITT_PAYMENT_METHODS = [
   { src: "/icons/visa-mark.svg", labelKa: "Visa", labelEn: "Visa" },
@@ -43,7 +44,6 @@ const FINANCING_OPTIONS = [
   { bank: "credo", method: "installment", labelKa: "კრედო განვადება", labelEn: "Credo installment" },
   { bank: "tbc", method: "splitPayment", labelKa: "Flitt TBC ნაწილ-ნაწილი", labelEn: "Flitt TBC split payment" },
   { bank: "bog", method: "splitPayment", labelKa: "საქართველოს ბანკის ნაწილ-ნაწილი", labelEn: "Bank of Georgia split payment" },
-  { bank: "credo", method: "splitPayment", labelKa: "კრედო ბანკის და-ყა-ვი", labelEn: "Credo Bank DA-YA-VI" },
 ] as const;
 
 interface Props {
@@ -54,6 +54,7 @@ interface Props {
   orderTotal?: number;
   transferUnavailable?: boolean;
   contactEmail?: string;
+  initialSelection?: PaymentHint | null;
 }
 
 export default function Step4Payment({
@@ -64,10 +65,11 @@ export default function Step4Payment({
   orderTotal = 0,
   transferUnavailable = false,
   contactEmail = "",
+  initialSelection,
 }: Props) {
   const en = useStorefrontLocale() === "en";
-  const [method, setMethod] = useState<PaymentSelection["method"]>("card");
-  const [bank, setBank] = useState<string>("tbc");
+  const [method, setMethod] = useState<PaymentSelection["method"]>(initialSelection?.method ?? "card");
+  const [bank, setBank] = useState<string>(initialSelection?.method === "card" ? (initialSelection.bank === "bog" ? "bog" : "flitt") : initialSelection?.bank ?? "flitt");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [email, setEmail] = useState(contactEmail);
@@ -83,7 +85,7 @@ export default function Step4Payment({
   useEffect(() => {
     if ((!transferEnabled || transferUnavailable) && method === "bankTransfer") {
       setMethod("card");
-      setBank("tbc");
+      setBank("flitt");
     }
   }, [transferEnabled, transferUnavailable, method]);
   const splitPaymentEligible = orderTotal >= SPLIT_PAYMENT_MIN_GEL;
@@ -99,7 +101,7 @@ export default function Step4Payment({
   useEffect(() => {
     if (method === "splitPayment" && !splitPaymentEligible) {
       setMethod("card");
-      setBank("tbc");
+      setBank("flitt");
       return;
     }
     if (method !== "bankTransfer" && !availableBanks.includes(bank)) {
@@ -112,7 +114,7 @@ export default function Step4Payment({
     setMethod(nextMethod);
     if (nextMethod === "splitPayment") setBank("tbc");
     if (nextMethod === "installment") setBank("credo");
-    if (nextMethod === "card") setBank("tbc");
+    if (nextMethod === "card") setBank("flitt");
     if (nextMethod === "bankTransfer") setBank("");
   };
 
@@ -186,9 +188,11 @@ export default function Step4Payment({
                     <span className={styles.flittWordmarkCrop}>
                       <img src="/icons/flitt-payment.png" alt="Flitt" />
                     </span>
+                    <img src="/icons/Tbc.svg" className={styles.bankIcon} alt="TBC" />
+                    <span>{FLITT_WALLETS_ENABLED ? (en ? "Bank cards, Apple Pay and Google Pay" : "საბანკო ბარათები, Apple Pay და Google Pay") : (en ? "Bank cards" : "საბანკო ბარათები")}</span>
                     <span className={styles.paymentDivider} aria-hidden="true" />
                     <span className={styles.paymentBadges}>
-                      {FLITT_PAYMENT_METHODS.map((paymentMethod) => (
+                      {FLITT_PAYMENT_METHODS.filter(item => FLITT_WALLETS_ENABLED || !["Google Pay", "Apple Pay"].includes(item.labelEn)).map((paymentMethod) => (
                         <span
                           key={paymentMethod.labelEn}
                           className={styles.paymentBadge}
@@ -245,8 +249,6 @@ export default function Step4Payment({
                     <img src="/icons/bog-split-payment.png" className={styles.bogSplitIcon} alt={en ? "Bank of Georgia split payment" : "საქართველოს ბანკის ნაწილ-ნაწილი"} />
                   ) : option.bank === "bog" ? (
                     <img src="/icons/Bank_of_Georgia.svg" className={styles.bankIcon1} alt={en ? "Bank of Georgia" : "საქართველოს ბანკი"} />
-                  ) : option.bank === "credo" && option.method === "splitPayment" ? (
-                    <img src="/icons/credo-dayavi.png" className={styles.credoDayaviIcon} alt={en ? "Credo Bank DA-YA-VI" : "კრედო ბანკის და-ყა-ვი"} />
                   ) : (
                     <img src="/icons/kredo.svg" className={styles.bankIcon} alt={en ? "Credo Bank" : "კრედო ბანკი"} />
                   )}

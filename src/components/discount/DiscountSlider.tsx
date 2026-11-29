@@ -15,6 +15,7 @@ import { useCommerce } from "@/contexts/CommerceContext";
 interface Product {
   id: number;
   discount?: number;
+  discountPercent?: number | null;
   image: string;
   title: string;
   oldPrice?: number;
@@ -196,6 +197,7 @@ export default function DiscountSlider({
                     mobileSlider
                     id={String(item.id)}
                     discount={item.discount}
+                    discountPercent={item.discountPercent}
                     image={item.image}
                     title={item.title}
                     oldPrice={item.oldPrice}
@@ -220,6 +222,7 @@ export default function DiscountSlider({
                   mobileSlider
                   id={String(item.id)}
                   discount={item.discount}
+                    discountPercent={item.discountPercent}
                   image={item.image}
                   title={item.title}
                   oldPrice={item.oldPrice}

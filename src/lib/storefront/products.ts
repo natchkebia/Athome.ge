@@ -70,6 +70,7 @@ export function mapStorefrontProductToCard(
     oldPrice: hasDiscount ? referencePrice : undefined,
     newPrice: product.effectivePrice,
     discount,
+    discountPercent: product.discountPercent,
     promotionLabel: product.activePromotion?.promotionName,
     isNew: product.isNewArrival,
     isAvailable: product.isAvailable,
@@ -91,6 +92,7 @@ export function mapStorefrontSearchProductToCard(
     title: product.name,
     oldPrice: product.compareAtPrice ?? undefined,
     newPrice: product.effectivePrice,
+    discountPercent: product.discountPercent,
     discount:
       product.compareAtPrice && product.compareAtPrice > product.effectivePrice
         ? Math.ceil(

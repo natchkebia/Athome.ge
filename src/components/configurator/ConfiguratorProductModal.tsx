@@ -407,6 +407,7 @@ export default function ConfiguratorProductModal({
                     </div>
 
                     <div className={styles.productAction}>
+                      {typeof product.discountPercent === "number" && Number.isFinite(product.discountPercent) && product.discountPercent > 0 && <small>-{product.discountPercent}%</small>}
                       <strong>{rowTotal} ₾</strong>
                       {product.compareAtPrice != null && product.compareAtPrice > product.price && (
                         <del>{(product.compareAtPrice * quantity).toFixed(2)} ₾</del>

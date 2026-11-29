@@ -13,6 +13,13 @@ export type AuthUser = {
   lastName: string;
   email: string;
   phone: string;
+  additionalPhone?: string | null;
+  personalNumber?: string | null;
+  accountType?: string | null;
+  companyName?: string | null;
+  identificationCode?: string | null;
+  representativeName?: string | null;
+  missingCheckoutFields?: string[];
   gender?: string;
   avatarUrl?: string | null;
   isEmailVerified?: boolean;
@@ -32,6 +39,8 @@ export type LoginPayload = {
 };
 
 export type IndividualRegisterPayload = {
+  additionalPhone?: string;
+  personalNumber?: string;
   firstName: string;
   lastName: string;
   gender: string;
@@ -43,6 +52,7 @@ export type IndividualRegisterPayload = {
 };
 
 export type LegalRegisterPayload = {
+  additionalPhone?: string;
   companyName?: string;
   identificationCode: string;
   representativeName: string;

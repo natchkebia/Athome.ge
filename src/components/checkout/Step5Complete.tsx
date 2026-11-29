@@ -1,4 +1,5 @@
 "use client";
+import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 
 import BankTransferInstructions from "./BankTransferInstructions";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { useCommerce } from "@/contexts/CommerceContext";
 import { normalizeMediaUrl } from "@/lib/storefront/products";
 import type { CheckoutResponse } from "@/lib/api/checkout";
 import type { ProfileCartItem } from "@/lib/api/profileCommerce";
+import { pickupAddress } from "@/lib/commerce/orderDelivery";
 import MessengerContactLink from "../shared/MessengerContactLink";
 
 type Step5CompleteProps = {
@@ -48,6 +50,7 @@ export default function Step5Complete({
   items: itemsProp,
   paymentState = result?.paymentMethod === "bankTransfer" ? "awaitingBankTransfer" : "success",
 }: Step5CompleteProps) {
+  const en = useStorefrontLocale() === "en";
   const { cart } = useCommerce();
   const createdAt = new Date();
   const orderNumber =
@@ -92,8 +95,8 @@ export default function Step5Complete({
           .join(" ");
 
   const customerLabel = customerName || "მომხმარებელი";
-  const deliveryLabel =
-    orderType === "store" ? "ფილიალიდან გატანა" : "კურიერით მიწოდება";
+  const deliveryLabel = (result?.isPickup || orderType === "store")
+    ? [en ? "Store pickup" : "მაღაზიიდან გატანა", pickupAddress(result ?? {})].filter(Boolean).join(" — ") : (en ? "Courier delivery" : "კურიერით მიწოდება");
 
   const printInvoice = () => {
     const rows = items

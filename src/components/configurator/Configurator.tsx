@@ -297,6 +297,7 @@ function adaptCard(
     image: normalizeMediaUrl(card.thumbnailUrl ?? undefined),
     price: card.effectivePrice,
     compareAtPrice: card.compareAtPrice ?? undefined,
+    discountPercent: card.discountPercent,
     promotionLabel: card.promotionLabel ?? undefined,
     stock,
     stockStatus: card.stockStatus ?? undefined,

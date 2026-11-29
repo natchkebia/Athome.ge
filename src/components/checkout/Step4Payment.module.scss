@@ -621,3 +621,6 @@
 
 .modalHeading { display: flex; align-items: center; justify-content: space-between; gap: 12px; h3 { margin: 0; text-align: left; } }
 .modalClose { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border: 0; border-radius: 8px; background: #f5f8fa; color: #3b3f42; cursor: pointer; }
+
+.universalFlittBrand { flex-wrap: wrap; gap: 10px; min-width: 0; }
+.universalFlittBrand > span:not([class]) { font-size: 13px; line-height: 1.4; }

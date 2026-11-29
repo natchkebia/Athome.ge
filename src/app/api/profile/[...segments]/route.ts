@@ -18,7 +18,7 @@ async function proxyProfileRequest(request: NextRequest, context: RouteContext) 
 
   const { segments } = await context.params;
   const url = new URL(
-    `/api/profile/${segments.map(encodeURIComponent).join("/")}`,
+    `/api/profile${segments.length ? "/" + segments.map(encodeURIComponent).join("/") : ""}`,
     API_BASE_URL
   );
 

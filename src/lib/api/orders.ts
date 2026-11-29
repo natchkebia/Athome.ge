@@ -84,6 +84,10 @@ export type OrderShipment = {
 };
 
 export type OrderDetail = {
+  isPickup?: boolean | null;
+  pickupBranchCode?: string | null;
+  pickupBranchName?: string | null;
+  pickupBranchAddress?: string | null;
   id: number;
   orderNumber?: string | null;
   status: OrderStatus;

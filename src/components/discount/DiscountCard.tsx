@@ -1,5 +1,6 @@
 "use client";
 
+import { discountLabel } from "@/lib/storefront/discount";
 import styles from "./DiscountCard.module.scss";
 import Image from "next/image";
 import { useRef, useState } from "react";
@@ -14,6 +15,7 @@ import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 export interface ProductCardProps {
   id: string;
   discount?: number;
+  discountPercent?: number | null;
   promotionLabel?: string;
   image: string;
   title: string;
@@ -60,6 +62,7 @@ function ZoomIcon() {
 export default function DiscountCard({
   id,
   discount = 0,
+  discountPercent,
   promotionLabel,
   image,
   title,
@@ -87,9 +90,10 @@ export default function DiscountCard({
   const actualDiscountPercent = oldPrice && savedAmount > 0
     ? (savedAmount / oldPrice) * 100
     : 0;
-  const discountText = actualDiscountPercent > 0
-    ? `${Math.ceil(actualDiscountPercent)}%`
-    : discount > 0 ? `${Math.abs(discount)}%` : "";
+  const discountText = discountPercent !== undefined ? discountLabel(discountPercent) : actualDiscountPercent > 0
+    ? `-${Math.ceil(actualDiscountPercent)}%`
+    : discount > 0 ? `-${Math.abs(discount)}%` : "";
+  const badgeText = discountPercent !== undefined ? discountText : (promotionLabel || discountText);
   const { toggleCompare, compareIds, maxItems } = useCompare();
   const { showToast } = useToast();
   const isCompared = compareIds.has(Number(id));
@@ -221,14 +225,14 @@ export default function DiscountCard({
     return (
       <div className={`${styles.cardList} ${!isAvailable ? styles.outOfStockCard : ""}`}>
         <div className={styles.listImage} ref={imageRef}>
-          {(promotionLabel || discountText) && (
+          {(badgeText) && (
             <div className={`${styles.discountBadge} ${styles.listDiscountBadge}`}>
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M20.6 13.6 13.7 20.5a2 2 0 0 1-2.8 0L3.5 13.1a2 2 0 0 1-.6-1.4V5a2 2 0 0 1 2-2h6.7a2 2 0 0 1 1.4.6l7.5 7.2a2 2 0 0 1 .1 2.8ZM7.4 7.5a1.4 1.4 0 1 0 0-2.8 1.4 1.4 0 0 0 0 2.8Z" />
               </svg>
               <span>
                 <small>SALE</small>
-                <strong>{discountText ? `-${discountText}` : promotionLabel}</strong>
+                <strong>{badgeText}</strong>
               </span>
             </div>
           )}
@@ -303,10 +307,10 @@ export default function DiscountCard({
   return (
     <div className={`${styles.card} ${fixedSize ? styles.fixedCard : ""} ${mobileSlider || mobileCompact ? styles.mobileSlider : ""} ${!isAvailable ? styles.outOfStockCard : ""}`}>
       <div className={styles.cardWrapper}>
-        {(promotionLabel || discountText || isNew) && (
+        {(badgeText || isNew) && (
           <div className={styles.badges}>
-            {(promotionLabel || discountText) && (
-              <div className={styles.discountBadge}>{promotionLabel || discountText}</div>
+            {(badgeText) && (
+              <div className={styles.discountBadge}>{badgeText}</div>
             )}
             {isNew && <div className={styles.newBadge}>NEW</div>}
           </div>

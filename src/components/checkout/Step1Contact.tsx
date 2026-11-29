@@ -3,11 +3,17 @@
 import React, { useState, useEffect, ChangeEvent } from "react";
 import styles from "./Step1Contact.module.scss";
 import { useRouter } from "next/navigation";
-import { getCurrentUser } from "@/lib/api/auth";
+import { getCheckoutProfile } from "@/lib/api/checkoutProfile";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
+
+function checkoutPhone(value?: string | null) {
+  const digits = value?.replace(/\D/g, "") ?? "";
+  return digits.length === 12 && digits.startsWith("995") ? digits.slice(3) : digits;
+}
 
 interface Step1Props {
   onNext?: (data: FormValues) => void;
+  initialData?: FormValues | null;
 }
 
 export interface FormValues {
@@ -33,11 +39,11 @@ interface FormErrors {
   email?: string;
 }
 
-export default function Step1Contact({ onNext }: Step1Props) {
+export default function Step1Contact({ onNext, initialData }: Step1Props) {
   const en = useStorefrontLocale() === "en";
   const router = useRouter();
 
-  const [form, setForm] = useState<FormValues>({
+  const [form, setForm] = useState<FormValues>(() => initialData ?? ({
     type: "individual",
     firstName: "",
     lastName: "",
@@ -47,8 +53,10 @@ export default function Step1Contact({ onNext }: Step1Props) {
     companyName: "",
     companyId: "",
     email: "",
-  });
+  }));
 
+  const [missingFields, setMissingFields] = useState<string[]>([]);
+  const touched = React.useRef(new Set<string>());
   const [errors, setErrors] = useState<FormErrors>({});
 
   // დარეგისტრირებულ მომხმარებელს ცნობილი მონაცემები ავტომატურად ეწერება —
@@ -56,7 +64,7 @@ export default function Step1Contact({ onNext }: Step1Props) {
   useEffect(() => {
     let active = true;
 
-    getCurrentUser()
+    getCheckoutProfile()
       .then((user) => {
         if (!active || !user) return;
 
@@ -70,12 +78,18 @@ export default function Step1Contact({ onNext }: Step1Props) {
           last = parts.slice(1).join(" ");
         }
 
+        setMissingFields(user.missingCheckoutFields ?? []);
         setForm((prev) => ({
           ...prev,
-          firstName: prev.firstName || first,
-          lastName: prev.lastName || last,
-          email: prev.email || user.email || "",
-          phone: prev.phone || user.phone || "",
+          type: (initialData || touched.current.has("type")) ? prev.type : (user.accountType?.toLowerCase() === "legal" || user.accountType?.toLowerCase() === "company" ? "company" : prev.type),
+          firstName: touched.current.has("firstName") ? prev.firstName : prev.firstName || first,
+          lastName: touched.current.has("lastName") ? prev.lastName : prev.lastName || last,
+          email: touched.current.has("email") ? prev.email : prev.email || user.email || "",
+          phone: touched.current.has("phone") ? prev.phone : prev.phone || checkoutPhone(user.phone) || "",
+          altPhone: touched.current.has("altPhone") ? prev.altPhone : prev.altPhone || checkoutPhone(user.additionalPhone) || "",
+          personalId: touched.current.has("personalId") ? prev.personalId : prev.personalId || user.personalNumber || "",
+          companyName: touched.current.has("companyName") ? prev.companyName : prev.companyName || user.companyName || "",
+          companyId: touched.current.has("companyId") ? prev.companyId : prev.companyId || user.identificationCode || "",
         }));
       })
       .catch(() => {});
@@ -88,6 +102,7 @@ export default function Step1Contact({ onNext }: Step1Props) {
   const handleChange = (
     e: ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
+    touched.current.add(e.target.name);
     setForm({ ...form, [e.target.name]: e.target.value });
     setErrors({ ...errors, [e.target.name]: "" });
   };
@@ -150,6 +165,7 @@ export default function Step1Contact({ onNext }: Step1Props) {
         <h2 className={styles.title}>{en ? "Contact details" : "საკონტაქტო დეტალები"}</h2>
       </div>
 
+      {missingFields.length > 0 && <p role="status">{en ? "Complete your profile. Required contact fields must be filled before continuing." : "შეავსეთ პროფილი — გაგრძელებამდე შეავსეთ სავალდებულო საკონტაქტო ველები."}</p>}
       <div className={styles.row}>
         <div className={`${styles.inputGroup} ${styles.fullWidth}`}>
           <select
@@ -213,6 +229,7 @@ export default function Step1Contact({ onNext }: Step1Props) {
         <div style={{ flex: 1 }}>
           <input
             name="phone"
+            required aria-required="true"
             value={form.phone}
             onChange={handleChange}
             placeholder={en ? "Phone number" : "ტელეფონის ნომერი"}
@@ -239,6 +256,7 @@ export default function Step1Contact({ onNext }: Step1Props) {
             <>
               <input
                 name="personalId"
+                required aria-required="true"
                 value={form.personalId}
                 onChange={handleChange}
                 placeholder={en ? "Personal ID" : "პირადი ნომერი"}
@@ -252,6 +270,7 @@ export default function Step1Contact({ onNext }: Step1Props) {
             <>
               <input
                 name="companyId"
+                required aria-required="true"
                 value={form.companyId}
                 onChange={handleChange}
                 placeholder={en ? "Company ID" : "საიდენტიფიკაციო კოდი"}

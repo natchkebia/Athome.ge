@@ -1,4 +1,5 @@
 "use client";
+import { parsePaymentHint, type PaymentHint } from "@/lib/commerce/paymentSelection";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Step1Contact from "./Step1Contact";
@@ -84,6 +85,8 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
   const { showToast } = useToast();
   const router = useRouter();
   const [step, setStep] = useState(1);
+  const [paymentHint, setPaymentHint] = useState<PaymentHint | null>(null);
+  useEffect(() => { setPaymentHint(parsePaymentHint(new URLSearchParams(window.location.search))); }, []);
   const wizardRef = useRef<HTMLDivElement>(null);
   const previousStep = useRef(1);
   useEffect(() => {
@@ -115,7 +118,7 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(CHECKOUT_PROGRESS_KEY);
-      if (saved) {
+      if (saved && !parsePaymentHint(new URLSearchParams(window.location.search))) {
         const progress = JSON.parse(saved) as Partial<CheckoutProgress>;
         const savedStep = Number(progress.step);
 
@@ -382,7 +385,8 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
         return;
       }
 
-      setSubmitError(message);
+      setSubmitError(code === "SPLIT_PAYMENT_BANK_NOT_SUPPORTED"
+        ? (en ? "This bank does not support split payment. Please select another method." : "ამ ბანკს განაწილებით გადახდა არ აქვს. აირჩიეთ გადახდის სხვა მეთოდი.") : message);
     } finally {
       setSubmitting(false);
     }
@@ -396,6 +400,7 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
 
         {step === 1 && (
           <Step1Contact
+            initialData={contactData}
             onNext={(data) => {
               setContactData(data);
               setCustomerEmail(data.email ?? "");
@@ -447,6 +452,7 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
 
         {step === 4 && (
           <Step4Payment
+            initialSelection={paymentHint}
             onNext={handlePlaceOrder}
             onPrev={() => goToStep(orderType === "store" ? 2 : 3)}
             submitting={submitting || quoteLoading}

@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_PAYMENT_OPTIONS, type PaymentHint } from "@/lib/commerce/paymentSelection";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -162,7 +163,7 @@ export default function ProductDetail({
   const [dealPricing, setDealPricing] = useState<{
     referencePrice: number;
     effectivePrice: number;
-    discountPercent?: number;
+    discountPercent?: number | null;
   } | null>(null);
   const [isShortDescriptionOverflowing, setIsShortDescriptionOverflowing] =
     useState(false);
@@ -267,9 +268,10 @@ export default function ProductDetail({
     referencePrice > currentPrice
       ? referencePrice
       : undefined;
-  const discountPercent = oldPrice
-    ? Math.ceil(((oldPrice - currentPrice) / oldPrice) * 100)
-    : 0;
+  const authoritativeDiscount = dealPricing ? dealPricing.discountPercent : product.discountPercent;
+  const discountPercent = authoritativeDiscount !== undefined
+    ? (typeof authoritativeDiscount === "number" && Number.isFinite(authoritativeDiscount) && authoritativeDiscount > 0 ? authoritativeDiscount : 0)
+    : oldPrice ? Math.ceil(((oldPrice - currentPrice) / oldPrice) * 100) : 0;
 
   useEffect(() => {
     let isMounted = true;
@@ -432,6 +434,17 @@ export default function ProductDetail({
     cacheInfo();
     await addToCart(product.id, quantity);
     router.push("/basket");
+  };
+
+  const handlePaymentChoice = async (selection: PaymentHint) => {
+    if (!isAvailable || configuredPrice != null) return;
+    cacheInfo();
+    try {
+      await addToCart(product.id, quantity);
+      router.push(`/delivery?method=${selection.method}&bank=${selection.bank}`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : (en ? "Could not add product" : "პროდუქტი ვერ დაემატა"), "error");
+    }
   };
 
   // "დამატება" — ამატებს კალათაში, სურათი კალათისკენ ფრინავს, აჩვენებს დადასტურებას.
@@ -604,44 +617,16 @@ export default function ProductDetail({
               </button>
             </div>
 
-            <div className={styles.paymentOptions} aria-label={en ? "Installment banks" : "განვადების ბანკები"}>
-              <fieldset className={styles.paymentOption}>
-                <legend>{en ? "Pay by card" : "ბარათით გადახდა"}</legend>
-                <div className={styles.cardPaymentLogos}>
-                  <img src="/icons/Bank_of_Georgia.svg" alt={en ? "Bank of Georgia" : "საქართველოს ბანკი"} />
-                  <span className={styles.mastercardMark} aria-label="Mastercard"><i /><i /></span>
-                  <strong>VISA</strong>
-                  <small>AMEX</small>
-                </div>
-              </fieldset>
-              <fieldset className={styles.paymentOption}>
-                <legend>{en ? "Pay by card" : "ბარათით გადახდა"}</legend>
-                <img src="/icons/Tbc.svg" alt={en ? "TBC Bank" : "თიბისი ბანკი"} />
-              </fieldset>
-              <fieldset className={styles.paymentOption}>
-                <legend>{en ? "Installment" : "განვადება"}</legend>
-                <img src="/icons/Bank_of_Georgia.svg" alt={en ? "Bank of Georgia" : "საქართველოს ბანკი"} />
-              </fieldset>
-              <fieldset className={styles.paymentOption}>
-                <legend>{en ? "Installment" : "განვადება"}</legend>
-                <img src="/icons/Tbc.svg" alt={en ? "TBC Bank" : "თიბისი ბანკი"} />
-              </fieldset>
-              <fieldset className={styles.paymentOption}>
-                <legend>{en ? "TBC Bank split payment" : "TBC ბანკის განაწილება"}</legend>
-                <div className={styles.tbcSplitLogo}>
-                  <span className={styles.tbcMark}>
-                    <img src="/icons/Tbc.svg" alt="" />
-                  </span>
-                  <span className={styles.tbcSplitText}>
-                    <span>{en ? "TBC Bank" : "თიბისი ბანკი"}</span>
-                    <strong>{en ? "Split payment" : "განაწილება"}</strong>
-                  </span>
-                </div>
-              </fieldset>
-              <fieldset className={styles.paymentOption}>
-                <legend>{en ? "Installment" : "განვადება"}</legend>
-                <img src="/icons/kredo.svg" alt={en ? "Credo Bank" : "კრედო ბანკი"} />
-              </fieldset>
+            <div className={styles.paymentOptions} aria-label={en ? "Payment options" : "გადახდის ვარიანტები"}>
+              {PRODUCT_PAYMENT_OPTIONS.map(option => (
+                <button key={`${option.method}-${option.bank}`} type="button" className={styles.paymentOption}
+                  aria-label={en ? option.labelEn : option.labelKa}
+                  disabled={!isAvailable || configuredPrice != null || (option.method === "splitPayment" && currentPrice * quantity < 50)}
+                  onClick={() => handlePaymentChoice(option)}>
+                  <span>{en ? option.labelEn : option.labelKa}</span>
+                  <img src={option.icon} alt="" />
+                </button>
+              ))}
             </div>
 
           </div>

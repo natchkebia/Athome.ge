@@ -3,15 +3,17 @@ import { useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import {
   changePassword,
-  updateProfile,
   type AuthUser,
 } from "@/lib/api/auth";
 import {
   storeProfileGender,
   type ProfileGender,
 } from "@/lib/auth/profilePreferences";
+import { updateCheckoutProfile } from "@/lib/api/checkoutProfile";
 import AtHomeLoader from "@/components/shared/AtHomeLoader";
 import styles from "./InfoTab.module.scss";
+
+const PROFILE_FIELD_LABELS = { firstName: "სახელი", lastName: "გვარი", email: "ელ.ფოსტა", phone: "ტელეფონი", additionalPhone: "დამატებითი ნომერი", personalNumber: "პირადი ნომერი", accountType: "ანგარიშის ტიპი", companyName: "კომპანიის სახელი", identificationCode: "საიდენტიფიკაციო კოდი", representativeName: "წარმომადგენელი" };
 
 type InfoTabProps = {
   user: AuthUser;
@@ -38,7 +40,13 @@ export default function InfoTab({
     firstName: user.firstName,
     lastName: user.lastName,
     email: user.email,
-    phone: user.phone,
+    phone: user.phone ?? "",
+    additionalPhone: user.additionalPhone ?? "",
+    personalNumber: user.personalNumber ?? "",
+    accountType: user.accountType ?? "physical",
+    companyName: user.companyName ?? "",
+    identificationCode: user.identificationCode ?? "",
+    representativeName: user.representativeName ?? "",
   });
   const [passwords, setPasswords] = useState({
     old: "",
@@ -57,7 +65,13 @@ export default function InfoTab({
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
-      phone: user.phone,
+      phone: user.phone ?? "",
+      additionalPhone: user.additionalPhone ?? "",
+      personalNumber: user.personalNumber ?? "",
+      accountType: user.accountType ?? "physical",
+      companyName: user.companyName ?? "",
+      identificationCode: user.identificationCode ?? "",
+      representativeName: user.representativeName ?? "",
     });
   }, [user]);
 
@@ -119,11 +133,10 @@ export default function InfoTab({
     setIsSaving(true);
 
     try {
-      const updatedUser = await updateProfile({
-        firstName: form.firstName,
-        lastName: form.lastName,
-        phone: form.phone,
-      });
+      const changes = Object.fromEntries(Object.entries(form).filter(([key, value]) => key !== "email" && value !== (user[key as keyof AuthUser] ?? (key === "accountType" ? "physical" : ""))));
+      if (!Object.keys(changes).length) return;
+      if (changes.personalNumber && !/^\d{11}$/.test(String(changes.personalNumber))) throw new Error("პირადი ნომერი უნდა იყოს 11 ციფრი");
+      const updatedUser = await updateCheckoutProfile(changes);
       storeProfileGender(gender);
       onUserChange(updatedUser);
       setEditable({});
@@ -174,6 +187,8 @@ export default function InfoTab({
     <div className={styles.editableField}>
       <input
         type={type}
+        aria-label={PROFILE_FIELD_LABELS[name]}
+        placeholder={PROFILE_FIELD_LABELS[name]}
         value={value}
         readOnly={!editable[name]}
         onChange={handleChange(name)}
@@ -194,6 +209,7 @@ export default function InfoTab({
       )}
 
       <h4>პერსონალური ინფორმაცია</h4>
+      {!!user.missingCheckoutFields?.length && <p role="status">შეავსეთ პროფილი — აკლია შეკვეთისთვის აუცილებელი მონაცემები.</p>}
 
       <div className={styles.profileWrapper}>
         <div>
@@ -216,8 +232,17 @@ export default function InfoTab({
       <div className={styles.formGrid}>
         {renderInput("firstName", form.firstName)}
         {renderInput("lastName", form.lastName)}
-        {renderInput("email", form.email, "email")}
+        <div className={styles.editableField}><input type="email" aria-label="ელ.ფოსტა" value={form.email} readOnly /></div>
         {renderInput("phone", form.phone, "tel")}
+        {renderInput("additionalPhone", form.additionalPhone, "tel")}
+        <select aria-label="ანგარიშის ტიპი" value={form.accountType} onChange={e => setForm(current => ({ ...current, accountType: e.target.value }))}>
+          <option value="physical">ფიზიკური პირი</option><option value="legal">იურიდიული პირი</option>
+        </select>
+        {form.accountType === "legal" ? <>
+          {renderInput("companyName", form.companyName)}
+          {renderInput("identificationCode", form.identificationCode)}
+          {renderInput("representativeName", form.representativeName)}
+        </> : renderInput("personalNumber", form.personalNumber)}
         <div className={styles.radioGroup}>
           <div>
             <input

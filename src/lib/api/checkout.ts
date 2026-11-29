@@ -78,6 +78,9 @@ export function getPaymentOptions() {
 }
 
 export type CheckoutResponse = {
+  isPickup?: boolean;
+  pickupBranchName?: string | null;
+  pickupBranchAddress?: string | null;
   orderId: number;
   orderNumber?: string | null;
   totalAmount: number;

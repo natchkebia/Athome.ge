@@ -1,4 +1,6 @@
 "use client";
+import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
+import { isPickupOrder, pickupAddress } from "@/lib/commerce/orderDelivery";
 
 import { useEffect, useMemo, useState } from "react";
 import styles from "./OrdersTab.module.scss";
@@ -70,6 +72,7 @@ function useCountdown(deadline: string | null) {
 }
 
 export default function OrderDetail({ orderId, onBack }: Props) {
+  const en = useStorefrontLocale() === "en";
   const [order, setOrder] = useState<OrderDetailType | null>(null);
   const [payment, setPayment] = useState<OrderPaymentStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -257,12 +260,12 @@ export default function OrderDetail({ orderId, onBack }: Props) {
           </div>
         </div>
 
-        {(order.shippingFullName || order.shippingCity) && (
+        {(isPickupOrder(order) || order.shippingFullName || order.shippingCity) && (
           <div className={styles.card}>
-            <h5>მიწოდების მისამართი</h5>
+            <h5>{isPickupOrder(order) ? (en ? "Store pickup" : "მაღაზიიდან გატანა") : (en ? "Delivery address" : "მიწოდების მისამართი")}</h5>
             <p>{order.shippingFullName}</p>
             <p>
-              {[order.shippingCity, order.shippingLine1, order.shippingLine2]
+              {isPickupOrder(order) ? pickupAddress(order) : [order.shippingCity, order.shippingLine1, order.shippingLine2]
                 .filter(Boolean)
                 .join(", ")}
             </p>

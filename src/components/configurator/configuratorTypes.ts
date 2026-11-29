@@ -37,6 +37,7 @@ export type ConfiguratorProduct = {
   image: string;
   price: number;
   compareAtPrice?: number;
+  discountPercent?: number | null;
   promotionLabel?: string;
   stock: number;
   stockStatus?: string;

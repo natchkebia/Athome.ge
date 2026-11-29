@@ -118,7 +118,7 @@ export default function ProductGallery({
       <div className={styles.mainImageWrapper}>
         {discountPercent > 0 && (
           <div className={styles.discountBadge}>
-            {Math.abs(discountPercent)}%
+            -{Math.abs(discountPercent)}%
           </div>
         )}
 

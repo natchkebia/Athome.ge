@@ -166,8 +166,10 @@ export default function AuthForm() {
           firstName: String(formData.get("firstName") ?? ""),
           lastName: String(formData.get("lastName") ?? ""),
           gender,
+          personalNumber: String(formData.get("personalNumber") ?? ""),
           email,
           phone: String(formData.get("phone") ?? ""),
+          additionalPhone: String(formData.get("additionalPhone") ?? ""),
           password,
           confirmPassword,
           acceptedTerms: formData.get("acceptedTerms") === "on",
@@ -191,6 +193,7 @@ export default function AuthForm() {
           representativeName: String(formData.get("representativeName") ?? ""),
           email,
           phone: String(formData.get("phone") ?? ""),
+          additionalPhone: String(formData.get("additionalPhone") ?? ""),
           password,
           confirmPassword,
           acceptedTerms: formData.get("acceptedTerms") === "on",
@@ -854,6 +857,8 @@ export default function AuthForm() {
                         required
                       />
 
+                      <input type="text" name="personalNumber" inputMode="numeric" pattern="[0-9]{11}" maxLength={11} placeholder={en ? "Personal ID (11 digits, optional)" : "პირადი ნომერი (11 ციფრი, არასავალდებულო)"} />
+                      <input type="tel" name="additionalPhone" autoComplete="tel-national" pattern="[0-9+]*" placeholder={en ? "Additional phone (optional)" : "დამატებითი ნომერი (არასავალდებულო)"} />
                       <p className={styles.desc}>{en ? "At least 12 characters (maximum 128)." : "მინიმუმ 12 სიმბოლო (მაქსიმუმ 128)."}</p>
                       <div className={styles.password}>
                         <div className={styles.passwordField}>
@@ -955,6 +960,7 @@ export default function AuthForm() {
                         />
                       </div>
 
+                      <input type="tel" name="additionalPhone" autoComplete="tel-national" pattern="[0-9+]*" placeholder={en ? "Additional phone (optional)" : "დამატებითი ნომერი (არასავალდებულო)"} />
                       <p className={styles.desc}>{en ? "At least 12 characters (maximum 128)." : "მინიმუმ 12 სიმბოლო (მაქსიმუმ 128)."}</p>
                       <div className={styles.password}>
                         <div className={styles.passwordField}>
