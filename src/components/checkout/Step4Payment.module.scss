@@ -1,21 +1,26 @@
 .wrapper {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 32px;
+  min-width: 0;
+
+  > * { min-width: 0; flex-shrink: 0; }
 }
 
 .header {
   display: flex;
+  align-items: center;
+  gap: 10px;
   img {
-    margin-bottom: 10px;
-    margin-right: 10px;
+    margin: 0;
   }
 }
 
 .title {
   font-size: 18px;
   font-weight: 590;
-  margin-bottom: 24px;
+  margin: 0;
+  line-height: 1.4;
   color: rgba(59, 63, 66, 1);
 }
 
@@ -43,10 +48,16 @@
   position: relative;
   background: white;
   transition: 0.2s;
-  padding-top: 45px;
+  min-width: 0;
+  min-height: 164px;
+  padding: 32px 16px 20px;
+  gap: 14px;
+  text-align: center;
 }
 
 .methodCard p {
+  margin: 0;
+  line-height: 1.5;
   font-size: 15px;
   font-weight: 500;
 }
@@ -97,12 +108,14 @@
   border: 1px solid rgba(236, 242, 246, 1);
   border-radius: 14px;
   width: 100%;
-  height: 80px;
+  min-height: 88px;
+  height: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   cursor: pointer;
-  padding: 0 32px 0 21px;
+  padding: 18px 24px;
+  gap: 20px;
   box-sizing: border-box;
 }
 
@@ -624,3 +637,17 @@
 
 .universalFlittBrand { flex-wrap: wrap; gap: 10px; min-width: 0; }
 .universalFlittBrand > span:not([class]) { font-size: 13px; line-height: 1.4; }
+
+.termsBox { padding-block: 4px; }
+.nextBtn { min-height: 52px; line-height: 1.4; }
+@media (max-width: 1024px) {
+  .universalBank { flex-wrap: wrap; }
+  .universalBank .bankWrapper { flex: 1 1 100%; }
+  .universalBank > .cards { display: none; }
+  .methods { gap: 12px; }
+}
+@media (max-width: 560px) {
+  .methodCard { gap: 10px; }
+  .methodCard p { margin-top: 0; }
+  .termsBox { padding-block: 8px; }
+}

@@ -84,3 +84,9 @@
     margin-top: 0;
   }
 }
+
+@media (min-width: 601px) and (max-width: 1024px) {
+  .wrapper { flex-direction: column; gap: 24px; }
+  .container { width: 100%; }
+  .cartSummary { width: 100%; flex-basis: auto; }
+}

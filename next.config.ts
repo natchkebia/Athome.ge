@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   // PM2 deploy runs the self-contained `.next/standalone/server.js` bundle.
   output: "standalone",
   poweredByHeader: false,
+  // Avoid a UTF-8 BOM becoming part of the first selector in bundled Sass.
+  sassOptions: { charset: false },
   async headers() {
     const policy = [
       "default-src 'self'",
