@@ -1,4 +1,5 @@
 "use client";
+import { sortProductCards } from "@/lib/storefront/productSort";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -45,11 +46,7 @@ export default function BrandProductsPage() {
   }, [brandSlug, selection.categorySlug, selection.subCategorySlug]);
   const sortedProducts = useMemo(() => {
     const result = selection.discountedOnly ? products.filter(isDiscountedProductCard) : [...products];
-    if (sort === "price-asc") result.sort((a, b) => (a.newPrice ?? 0) - (b.newPrice ?? 0));
-    if (sort === "price-desc") result.sort((a, b) => (b.newPrice ?? 0) - (a.newPrice ?? 0));
-    if (sort === "a-z") result.sort((a, b) => a.title.localeCompare(b.title));
-    if (sort === "z-a") result.sort((a, b) => b.title.localeCompare(a.title));
-    return result;
+    return sortProductCards(result, sort);
   }, [products, sort, selection.discountedOnly]);
   const changeSelection = (next: BrandCategorySelection) => { setSelection(next); setCurrentPage(1); };
   const selectedCategory = schema?.categories.find(c => c.slug === selection.categorySlug || c.subCategories.some(sub => sub.slug === selection.subCategorySlug));

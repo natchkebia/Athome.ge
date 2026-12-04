@@ -25,6 +25,12 @@ function walk(node) {
   if (Array.isArray(node)) return node.flatMap(walk);
   return [node, ...walk(node.props?.children)];
 }
+function titles(node) {
+  if (node === null || node === undefined || typeof node !== 'object') return '';
+  if (Array.isArray(node)) return node.map(titles).join(' ');
+  const own = [node.props?.title, node.props?.['aria-label']].filter(value => typeof value === 'string').join(' ');
+  return `${own} ${titles(node.props?.children)}`;
+}
 function content(node) {
   if (node === null || node === undefined || typeof node === 'boolean') return '';
   if (typeof node !== 'object') return String(node);
@@ -58,7 +64,8 @@ const delivery = load('src/lib/commerce/orderDelivery.ts');
   for (const layout of ['grid', 'list']) for (const percent of [22, null, 0, -1, NaN]) {
     const card = component('src/components/discount/DiscountCard.tsx', cardMocks);
     const tree = card.render({ id: '1', title: 'Synthetic', image: '/x.svg', oldPrice: 100, newPrice: 50, discount: 50, promotionLabel: 'Promo', discountPercent: percent, layout });
-    if (percent === 22) { assert(content(tree).includes('-22%')); assert(!content(tree).includes('50%')); }
+    // The badge shows only "%"; the exact backend value is kept in its title / aria-label.
+    if (percent === 22) { assert(content(tree).includes('%')); assert(titles(tree).includes('-22%')); assert(!titles(tree).includes('50%')); assert(!content(tree).includes('50%')); }
     else { assert(!content(tree).includes('%')); assert(!content(tree).includes('Promo')); }
   }
   for (const hint of selection.PRODUCT_PAYMENT_OPTIONS) {
@@ -135,7 +142,7 @@ const delivery = load('src/lib/commerce/orderDelivery.ts');
       '@/components/ breadcrumb/Breadcrumb':{default:'breadcrumb'},'@/components/discount/DiscountCard':{default:'productcard'},'@/components/products/EmptyState':{default:'empty'},
       '@/components/products/DynamicProductFilter':{default:'filter'},'@/components/products/useMobileProductLayout':{useMobileProductLayout:()=>mobile?'grid':'list'},'@/components/products/MobileFilterToolbar':{default:'toolbar'},'@/components/products/dynamicFilterChips':{dynamicFilterChips:()=>({})},'@/components/products/ProductSortBar':{default:'sort'},'@/components/products/ProductPagination':{default:'pagination',PRODUCTS_PER_PAGE:24},'@/components/shared/AtHomeLoader':{default:'loader'},
       '@/lib/api/storefront':{searchStorefrontProducts:async params=>{request=params;return {products:Array.from({length:24},(_,i)=>({id:i+1,slug:'test-'+i})),totalCount:45,totalPages:2,facets:{minPrice:1,maxPrice:100},suggestions:[]};}},
-      '@/lib/storefront/products':{mapStorefrontSearchProductToCard:x=>x,isDiscountedProductCard:()=>true},'@/contexts/CommerceContext':{useCommerce:()=>({wishlistProductIds:new Set(),toggleWishlist(){},addToCart(){}})},'@/lib/navigation/usePaginationPage':{usePaginationPage:()=>({currentPage:2,setCurrentPage(){}})},
+      '@/lib/storefront/products':{mapStorefrontSearchProductToCard:x=>x,isDiscountedProductCard:()=>true},'@/lib/storefront/productSort':{sortProductCards:(items)=>[...items]},'@/contexts/CommerceContext':{useCommerce:()=>({wishlistProductIds:new Set(),toggleWishlist(){},addToCart(){}})},'@/lib/navigation/usePaginationPage':{usePaginationPage:()=>({currentPage:2,setCurrentPage(){}})},
     },{localStorage:{getItem:()=>null}});
     search.render({initialQuery:'Andaseat'});await search.effects();tree=search.render({initialQuery:'Andaseat'});assert.equal(request.pageSize,24);assert.equal(request.page,2);assert.equal(walk(tree).filter(n=>n.type==='productcard').length,24);assert.equal(walk(tree).find(n=>n.type==='pagination').props.totalItems,45);
   }
@@ -150,5 +157,25 @@ const delivery = load('src/lib/commerce/orderDelivery.ts');
     assert(ranks.every((rank,i)=>i===0||ranks[i-1]<=rank));
   }
   assert.notEqual(JSON.stringify([...orderA].map(d=>d.id)),JSON.stringify([...orderB].map(d=>d.id)));
+  // Listing sort (category/brand/gaming/deals/search): newest, best selling, price asc/desc, A-Z/Z-A.
+  const productSort=load('src/lib/storefront/productSort.ts');
+  const cards=[{id:1,title:'Beta',newPrice:300,isNew:false,isTopSeller:true},{id:2,title:'alpha',newPrice:100,isNew:true},{id:3,title:'Gamma',newPrice:200,isNew:false},{id:4,title:'Delta',newPrice:150,isNew:true,isTopSeller:true}];
+  const ids=sort=>JSON.stringify(productSort.sortProductCards(cards,sort).map(c=>c.id));
+  assert.equal(ids('default'),'[1,2,3,4]'); assert.equal(ids('newest'),'[4,2,3,1]'); assert.equal(ids('best-selling'),'[1,4,2,3]');
+  assert.equal(ids('price-asc'),'[2,4,3,1]'); assert.equal(ids('price-desc'),'[1,3,4,2]'); assert.equal(ids('a-z'),'[2,1,4,3]'); assert.equal(ids('z-a'),'[3,4,1,2]');
+  assert.equal(JSON.stringify(cards.map(c=>c.id)),'[1,2,3,4]');
+  assert(productSort.isProductSortValue('price-desc')&&!productSort.isProductSortValue('bogus'));
+  // Prebuilt swap filters: same attr/range/brandSlugs format as the configurator, repeated keys, all pages.
+  const prebuiltCalls=[];
+  const prebuilt=load('src/lib/api/prebuilt.ts',{'./client':{apiRequest:async(path,options)=>{prebuiltCalls.push({path,query:options.query});const page=options.query.page;return {options:[{product:{id:page}}],page,pageSize:24,totalPages:2,filters:[],brands:[]};}}});
+  const swapResult=await prebuilt.getAllPrebuiltSlotOptions(7,'monitor',{brandSlugs:['asus','msi'],attributes:{screen_size_in:['27','32'],panel_type:[]},ranges:{refresh_rate_hz:[144,undefined],empty:[undefined,undefined]},minPrice:100});
+  assert.equal(prebuiltCalls[0].path,'/api/storefront/prebuilt/7/slots/monitor/options');
+  assert.equal(JSON.stringify(prebuiltCalls[0].query.brandSlugs),'["asus","msi"]');
+  assert.equal(JSON.stringify(prebuiltCalls[0].query.attr),'["screen_size_in:27|32"]');
+  assert.equal(JSON.stringify(prebuiltCalls[0].query.range),'["refresh_rate_hz:144:"]');
+  assert.equal(prebuiltCalls[0].query.minPrice,100);
+  assert.equal(JSON.stringify(prebuiltCalls.map(call=>call.query.page)),'[1,2]');
+  assert.equal(prebuiltCalls[1].query.pageSize,24);
+  assert.equal(JSON.stringify(swapResult.options.map(option=>option.product.id)),'[1,2]');
   console.log('PASS F1–F8: backend-authoritative/null badges; payment choices/default/hints and unsupported options; legacy/new pickup; order support context/hours; complete editable profile prefill and sparse clearing updates; random deals with own stock first.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

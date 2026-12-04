@@ -1,5 +1,6 @@
 "use client";
 
+import { PRODUCT_SORT_VALUES, sortProductCards } from "@/lib/storefront/productSort";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -87,13 +88,7 @@ function parsePersistedFilters(
           : []
       )
     );
-    const allowedSorts = new Set([
-      "default",
-      "price-asc",
-      "price-desc",
-      "a-z",
-      "z-a",
-    ]);
+    const allowedSorts = new Set<string>(PRODUCT_SORT_VALUES);
 
     return {
       price: price[0] <= price[1] ? price : priceBounds,
@@ -554,16 +549,7 @@ function ProductsPageInner() {
       ? products.filter(isDiscountedProductCard)
       : [...products];
 
-    if (filters.sort === "price-asc")
-      result.sort((a, b) => (a.newPrice ?? 0) - (b.newPrice ?? 0));
-    if (filters.sort === "price-desc")
-      result.sort((a, b) => (b.newPrice ?? 0) - (a.newPrice ?? 0));
-    if (filters.sort === "a-z")
-      result.sort((a, b) => a.title.localeCompare(b.title));
-    if (filters.sort === "z-a")
-      result.sort((a, b) => b.title.localeCompare(a.title));
-
-    return result;
+    return sortProductCards(result, filters.sort);
   }, [products, filters.sort, dynamicFilters.discountedOnly]);
 
   const persistFilters = (

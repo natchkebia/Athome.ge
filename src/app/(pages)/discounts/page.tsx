@@ -1,5 +1,6 @@
 "use client";
 
+import { sortProductCards } from "@/lib/storefront/productSort";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -120,12 +121,7 @@ export default function DiscountsPage() {
   const totalCount = matchingProducts.length;
 
   const sortedProducts = useMemo(() => {
-    const result = [...matchingProducts];
-    if (sort === "price-asc") result.sort((a,b) => (a.newPrice ?? 0) - (b.newPrice ?? 0));
-    if (sort === "price-desc") result.sort((a,b) => (b.newPrice ?? 0) - (a.newPrice ?? 0));
-    if (sort === "a-z") result.sort((a,b) => a.title.localeCompare(b.title));
-    if (sort === "z-a") result.sort((a,b) => b.title.localeCompare(a.title));
-    return result;
+    return sortProductCards(matchingProducts, sort);
   }, [matchingProducts, sort]);
 
   const products = useMemo(() => {

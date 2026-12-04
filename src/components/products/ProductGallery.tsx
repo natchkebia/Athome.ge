@@ -146,8 +146,8 @@ export default function ProductGallery({
           <div className={styles.badges}>
             {badge && <span className={styles.badge}>{badge}</span>}
             {discountPercent > 0 && (
-              <span className={`${styles.badge} ${styles.discountBadge}`}>
-                -{Math.abs(discountPercent)}%
+              <span className={styles.discountBadge} title={`-${Math.abs(discountPercent)}%`} aria-label={`-${Math.abs(discountPercent)}%`}>
+                %
               </span>
             )}
           </div>

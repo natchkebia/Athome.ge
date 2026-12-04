@@ -3,6 +3,8 @@ import { StorefrontProduct, StorefrontSearchProduct } from "@/lib/api/storefront
 
 export type StorefrontProductCard = Omit<ProductCardProps, "id"> & {
   id: number;
+  /** Backend best-seller flag; used by the "best selling" sort. */
+  isTopSeller?: boolean;
 };
 
 export function isDiscountedProductCard(product: StorefrontProductCard) {
@@ -73,6 +75,7 @@ export function mapStorefrontProductToCard(
     discountPercent: product.discountPercent,
     promotionLabel: product.activePromotion?.promotionName,
     isNew: product.isNewArrival,
+    isTopSeller: product.isTopSeller,
     isAvailable: product.isAvailable,
     category: product.category.slug,
     subCategory: product.subCategory?.slug,

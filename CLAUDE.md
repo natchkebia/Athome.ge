@@ -93,7 +93,8 @@ src/
 
 ### პროდუქტის გვერდი
 - დიზაინი: `documents/at home — პროდუქტის გვერდის რედიზაინი.html`; სტილები `components/products/ProductPage.module.scss` (+ ფონტები `public/fonts/product/`), ძველი `ProductDetail.module.scss` მხოლოდ მობილური ბარის, prebuilt ცვლილებების/ღილაკებისა და compat ბლოკისთვისაა.
-- გადახდა: ტაბები (ბარათით / განვადებით / ნაწილ-ნაწილ) + ქვემოთ ძველი ბარათები ლოგოებით, არჩეული მეთოდის მიხედვით (`PRODUCT_PAYMENT_OPTIONS`). დეტალების რიგი: მთავარი მახასიათებლები → სრული მახასიათებლები → აღწერა/ტექნიკური მიმოხილვა. prebuilt ნაწილებს „შეცვლა“ ღილაკი აუცილებლად უნდა ჰქონდეს.
+- გადახდა: ტაბები (ბარათით / განვადებით / ნაწილ-ნაწილ) + ქვემოთ ძველი ბარათები ლოგოებით, არჩეული მეთოდის მიხედვით (`PRODUCT_PAYMENT_OPTIONS`). ტაბები: „პროდუქტის დეტალები“ (მთავარი მახასიათებლები → სრული მახასიათებლები) და „პროდუქტის მიმოხილვა“ (აღწერა + ტექნიკური მიმოხილვა). prebuilt ნაწილებს „შეცვლა“ ღილაკი აუცილებლად უნდა ჰქონდეს.
+- prebuilt/სეტის ნაწილის შეცვლის ფანჯარა = `ConfiguratorProductModal` + ფილტრები (`2026-12-04-STOREFRONT-prebuilt-swap-filters.md`): `GET prebuilt/{id}/slots/{slot}/options` იღებს `brandSlugs`/`attr`/`range`/`minPrice`/`maxPrice` (მეორდება, მძიმით არა) და აბრუნებს `filters`/`brands`/paging — მხოლოდ თავსებად ნაწილებზე. თუ `filters` არ მოდის (ძველი ბექი) → fallback configurator slot endpoint-ის facet-ებზე.
 
 ### დღის შეთავაზება
 იხ. `docs/mobile-deals-backend.md`: `isDealOfDay` + `dealOfDayEndsAt` (ISO, `+04:00`/`Z`); ტაიმერი მხოლოდ ამ ველით; ვადაგასული ბარათი ფრონტზე იმალება.

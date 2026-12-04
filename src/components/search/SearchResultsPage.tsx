@@ -1,5 +1,6 @@
 "use client";
 
+import { sortProductCards } from "@/lib/storefront/productSort";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -180,11 +181,7 @@ export default function SearchResultsPage({
     const result = filterValues.discountedOnly
       ? allProducts.filter(isDiscountedProductCard)
       : allProducts;
-    if (sortFilters.sort === "price-asc") result.sort((a, b) => (a.newPrice ?? 0) - (b.newPrice ?? 0));
-    if (sortFilters.sort === "price-desc") result.sort((a, b) => (b.newPrice ?? 0) - (a.newPrice ?? 0));
-    if (sortFilters.sort === "a-z") result.sort((a, b) => a.title.localeCompare(b.title));
-    if (sortFilters.sort === "z-a") result.sort((a, b) => b.title.localeCompare(a.title));
-    return result;
+    return sortProductCards(result, sortFilters.sort);
   }, [data, sortFilters.sort, filterValues.discountedOnly]);
   const pageStart = needsAllResults ? (currentPage - 1) * PRODUCTS_PER_PAGE : 0;
   const visibleProducts = products.slice(pageStart, pageStart + PRODUCTS_PER_PAGE);

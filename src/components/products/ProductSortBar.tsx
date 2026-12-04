@@ -20,8 +20,10 @@ export default function ProductSortBar({
   const en = useStorefrontLocale() === "en";
   const sortOptions = [
     { value: "default", label: mobile ? (en ? "Default" : "ნაგულისხმევი") : (en ? "All" : "ყველა") },
-    { value: "price-asc", label: mobile ? (en ? "Price: low to high" : "ფასი: ზრდადობით") : (en ? "Newest" : "უახლესი") },
-    { value: "price-desc", label: mobile ? (en ? "Price: high to low" : "ფასი: კლებადობით") : (en ? "Best selling" : "გაყიდვადი") },
+    { value: "newest", label: en ? "Newest" : "უახლესი" },
+    { value: "best-selling", label: en ? "Best selling" : "გაყიდვადი" },
+    { value: "price-asc", label: en ? "Price: low to high" : "ფასი: ზრდადობით" },
+    { value: "price-desc", label: en ? "Price: high to low" : "ფასი: კლებადობით" },
     { value: "a-z", label: "A-Z" },
     { value: "z-a", label: "Z-A" },
   ];

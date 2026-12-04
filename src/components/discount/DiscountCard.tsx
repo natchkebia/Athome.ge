@@ -232,7 +232,7 @@ export default function DiscountCard({
               </svg>
               <span>
                 <small>SALE</small>
-                <strong>{badgeText}</strong>
+                <strong title={badgeText}>%</strong>
               </span>
             </div>
           )}
@@ -310,7 +310,8 @@ export default function DiscountCard({
         {(badgeText || isNew) && (
           <div className={styles.badges}>
             {(badgeText) && (
-              <div className={styles.discountBadge}>{badgeText}</div>
+              // Only the "%" mark on cards; the exact value is on the product page price.
+              <div className={styles.discountBadge} title={badgeText} aria-label={badgeText}>%</div>
             )}
             {isNew && <div className={styles.newBadge}>NEW</div>}
           </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { sortProductCards } from "@/lib/storefront/productSort";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -157,16 +158,7 @@ function GamingResultsInner() {
       }
     });
 
-    if (filters.sort === "price-asc")
-      result.sort((a, b) => (a.newPrice ?? 0) - (b.newPrice ?? 0));
-    if (filters.sort === "price-desc")
-      result.sort((a, b) => (b.newPrice ?? 0) - (a.newPrice ?? 0));
-    if (filters.sort === "a-z")
-      result.sort((a, b) => a.title.localeCompare(b.title));
-    if (filters.sort === "z-a")
-      result.sort((a, b) => b.title.localeCompare(a.title));
-
-    return result;
+    return sortProductCards(result, filters.sort);
   }, [products, filters, filtersActive]);
 
   const handleUpdateFilters = (newValues: Partial<typeof filters>) => {

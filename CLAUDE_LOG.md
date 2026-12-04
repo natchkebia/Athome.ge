@@ -5,6 +5,62 @@
 
 ---
 
+## 2026-12-04 (20) — prebuilt/სეტის ნაწილის შეცვლა: ბექის ფილტრები
+
+- სპეკი: `2026-12-04-STOREFRONT-prebuilt-swap-filters.md`.
+- `lib/api/prebuilt.ts`: `getPrebuiltSlotOptions(productId, slot, params)` — `search`, `brandSlugs` (მეორდება), `minPrice`/`maxPrice`, `attr=code:v1|v2`, `range=code:min:max`, `sortBy`, `page`/`pageSize`; პასუხის ტიპს დაემატა `filters`, `brands`, `page`, `pageSize`, `totalCount`, `totalPages`. ახალი `getAllPrebuiltSlotOptions` (ყველა გვერდი, max 20).
+- `PrebuiltConfigurator.tsx`: გახსნისას ფილტრების გარეშე სრული სია + `filters`/`brands` → `initialFacets`. ყოველ ფილტრის ცვლილებაზე თავიდან იძახებს prebuilt endpoint-ს ფილტრებით (სია + facet-ები ბექიდან, მხოლოდ თავსებადი). ფასი იგზავნება მხოლოდ თუ slider საზღვრებს შიგნით გადაიწია. ფილტრების მოხსნისას — საწყისი სია/facet-ები ხელახალი მოთხოვნის გარეშე. ძიება ფანჯარაში ლოკალურია (სრული სია უკვე ჩატვირთულია).
+- Fallback: თუ პასუხში `filters` არ არის (ბექი ჯერ არ არის deploy-ილი — live API 10814/monitor-ზე `filters`/`brands`/`totalCount` ჯერ არ მოდის) → ძველი გზა: configurator slot endpoint-ის facet-ები ∩ თავსებადი სია.
+- ტესტი `test-site-issues.cjs`-ში (query ფორმატი, მეორებადი გასაღებები, ცარიელი attr/range გამოტოვება, ყველა გვერდი). tsc ✔, eslint 0 error, ტესტები ✔. UI-ში ახალი ბექით შემოწმება deploy-ის შემდეგ (სპეკის 1–4 პუნქტები). არ არის დაკომიტებული.
+
+---
+
+## 2026-12-04 (19) — /brands: layout გასწორება + ძიება და ასოების ფილტრი
+
+- ბაგი (live new.athome.ge/brands): `<main class="site-wrapper">` — global `.site-wrapper` flex row/center → სათაური და ძიება 30000px სიმაღლის რიგის შუაში ქრებოდა, grid მარჯვნივ 2 სვეტად იჭყლიტებოდა. `brands.module.scss`: `main.page` flex column, min-width 0.
+- `brands/page.tsx`: ძიება ხატულით + გასუფთავება (×, Esc); ძებნა ignores case/space/dash/dot („a4 tech“ → A4TECH), დასაწყისით დამთხვევა პირველი; ასოების ფილტრი (ყველა, 0-9, A–Z — მხოლოდ არსებული ასოები), „ნაპოვნია: N“, ცარიელზე „ყველა ბრენდის ნახვა“. მობილურზე ასოები horizontal scroll (`contain: inline-size`, რომ გვერდი არ გააფართოოს).
+- localhost-ზე შემოწმდა 1440 და 390px-ზე (screenshot), შემდეგ გაითიშა. tsc ✔, eslint 0 error. არ არის დაკომიტებული.
+
+---
+
+## 2026-12-04 (18) — დალაგება: ფასი ზრდადობით / კლებადობით + სწორი „უახლესი“/„გაყიდვადი“
+
+- ბაგი: desktop-ზე „უახლესი“ = `price-asc`, „გაყიდვადი“ = `price-desc` იყო (ფასით ალაგებდა).
+- ახალი `src/lib/storefront/productSort.ts`: `PRODUCT_SORT_VALUES` (default, newest, best-selling, price-asc, price-desc, a-z, z-a), `sortProductCards()`. newest = `isNew` (isNewArrival) პირველი, შემდეგ id კლებით (ახალი ჩანაწერი); best-selling = backend `isTopSeller` პირველი, დანარჩენი თავის რიგში. ბარათს დაემატა `isTopSeller` (`mapStorefrontProductToCard`).
+- `ProductSortBar`: ყველა/ნაგულისხმევი, უახლესი, გაყიდვადი, ფასი: ზრდადობით, ფასი: კლებადობით, A-Z, Z-A — desktop და mobile ერთნაირად. გამოყენებულია category, brand, gaming, discounts, search გვერდებზე (ყველა client-side ალაგებს სრულ სიას). category-ს `allowedSorts` = `PRODUCT_SORT_VALUES`.
+- ტესტი `test-site-issues.cjs`-ში (sort რიგები + immutability). tsc ✔, eslint 0 error, ყველა ტესტი ✔. ვიზუალურად არ შემოწმებულა; არ არის დაკომიტებული.
+
+---
+
+## 2026-12-04 (17) — ფასდაკლების ბეჯი მხოლოდ „%“
+
+- `DiscountCard.tsx`: წითელ რგოლში (grid) და list ბეჯში (SALE + …) ახლა მხოლოდ „%“; ზუსტი მნიშვნელობა `title`/`aria-label`-შია. ბეჯის ლოგიკა (backend `discountPercent`, null → ბეჯი არ ჩანს) უცვლელია. ფონტი 16px/700.
+- `ProductGallery`: სურათის ჩარჩოში იგივე წითელი რგოლი 36px „%“-ით. ფასის ბლოკში (`pp.discountTag`) ზუსტი „-N%“ რჩება.
+- `test-site-issues.cjs`: ბეჯის შემოწმება title/aria-label-ით (`titles()` helper). tsc ✔, eslint 0 error, ტესტები ✔. ვიზუალურად არ შემოწმებულა; არ არის დაკომიტებული.
+
+---
+
+## 2026-12-04 (16) — მოკლე აღწერა მოხსნილია; მოდელი → „ოფიციალური საიტი“
+
+- `ProductDetail.tsx`: სათაურის ქვეშ `shortDescription` (lead + „მეტის ნახვა“) აღარ ჩანს — წაიშალა state/ref/effect და `.lead*` სტილები. ველი API-ში რჩება.
+- მოდელის ჩიპი (`officialUrl`-ის არსებობისას): ფირუზისფერი ფონი + გლობუსის ხატულა + მოდელი + „ოფიციალური საიტი ↗“ (`.officialChip`, `.officialTag`); სრულ მახასიათებლებში მოდელის მნიშვნელობას ემატება pill „ოფიციალური საიტი ↗“ (`.officialLink`). title: „მწარმოებლის ოფიციალური გვერდის გახსნა“.
+- tsc ✔, eslint 0 error, test-site-issues ✔. ვიზუალურად არ შემოწმებულა. არ არის დაკომიტებული.
+
+---
+
+## 2026-12-04 (15) — ტაბი „პროდუქტის მიმოხილვა“
+
+- `ProductDetail.tsx`: ტაბი „მიმოხილვა“ (reviews, ცარიელი იყო) → `overview` „პროდუქტის მიმოხილვა“ / „Product overview“, მთვლელის გარეშე. მასში გადავიდა აღწერა + „ტექნიკური მიმოხილვა“. „პროდუქტის დეტალები“-ში დარჩა მთავარი მახასიათებლები (+ შეფუთვა) და სრული მახასიათებლები. ცარიელი მდგომარეობის ტექსტები ორივე ტაბზე. `.texts` margin-top 0.
+- tsc ✔, eslint 0 error, test-site-issues ✔. ვიზუალურად არ შემოწმებულა (localhost გათიშულია). არ არის დაკომიტებული.
+
+---
+
+## 2026-12-04 (14) — პროდუქტის სათაური 22px
+
+- `ProductPage.module.scss` `.title`: `clamp(30px, 3.2vw, 42px)` → `22px` (line-height 1.3) ყველა ეკრანზე; `.titleSub` 21px → 16px (სათაურზე პატარა რომ დარჩეს). commit `c5a01a5` უკვე push-ილია; ეს ცვლილება ჯერ არ არის დაკომიტებული.
+
+---
+
 ## 2026-12-04 (13) — „აირჩიე დანიშნულებით“ კონსოლების გარეშე; „ნებისმიერი ბარათით გადახდა“
 
 - `ComputerPurposes.tsx`: `HIDDEN_SLUGS = {"satamasho-konsolebi"}` — მთავარზე მხოლოდ საოფისე / გეიმინგ / კომპიუტერული სეტები (3 ბარათი = ერთი რიგი). subtitle → „მზა კომპიუტერები და სეტები“.

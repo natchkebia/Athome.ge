@@ -186,7 +186,7 @@ export interface ProductDetailProps {
   routeSlug?: string;
 }
 
-type ProductInfoTab = "details" | "reviews";
+type ProductInfoTab = "details" | "overview";
 
 export default function ProductDetail({
   product,
@@ -196,7 +196,6 @@ export default function ProductDetail({
   const en = useStorefrontLocale() === "en";
   const [activeInfoTab, setActiveInfoTab] =
     useState<ProductInfoTab>("details");
-  const [showFullShortDescription, setShowFullShortDescription] = useState(false);
   const [configuredPrice, setConfiguredPrice] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [quantityInput, setQuantityInput] = useState("1");
@@ -207,9 +206,6 @@ export default function ProductDetail({
     effectivePrice: number;
     discountPercent?: number | null;
   } | null>(null);
-  const [isShortDescriptionOverflowing, setIsShortDescriptionOverflowing] =
-    useState(false);
-  const shortDescriptionRef = useRef<HTMLDivElement>(null);
   const mobilePurchaseBarRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -409,8 +405,6 @@ export default function ProductDetail({
   }, [product.category.slug, backendRelatedProducts.length, product.slug]);
 
   useEffect(() => {
-    setShowFullShortDescription(false);
-    setIsShortDescriptionOverflowing(false);
     setActiveInfoTab("details");
     setQuotedParts(null);
     setQuantity(1);
@@ -452,23 +446,6 @@ export default function ProductDetail({
       setQuantityInput("1");
     }
   };
-
-  useEffect(() => {
-    const description = shortDescriptionRef.current;
-    if (!description || showFullShortDescription) return;
-
-    const measureOverflow = () => {
-      setIsShortDescriptionOverflowing(
-        description.scrollHeight > description.clientHeight + 1,
-      );
-    };
-
-    measureOverflow();
-    const observer = new ResizeObserver(measureOverflow);
-    observer.observe(description);
-
-    return () => observer.disconnect();
-  }, [product.shortDescription, showFullShortDescription]);
 
   // სტუმრის კალათისთვის — ჩვენების ინფოს ქეშირება.
   const cacheInfo = () =>
@@ -559,8 +536,9 @@ export default function ProductDetail({
   );
   const paymentCards = PRODUCT_PAYMENT_OPTIONS.filter((option) => option.method === paymentMethod);
   const typeCategory = product.subCategory ?? product.category;
-  const hasOverview = Boolean(product.descriptionHtml) || Boolean(technicalOverviewHtml) || keySpecs.length > 0 || boxContents.length > 0;
-  const detailsEmpty = !hasOverview && specGroups.length === 0;
+  // "Product details" tab: key + full specs only; descriptions live in the "Product overview" tab.
+  const detailsEmpty = keySpecs.length === 0 && boxContents.length === 0 && specGroups.length === 0;
+  const overviewEmpty = !product.descriptionHtml && !technicalOverviewHtml;
 
   return (
     <div className={styles.mainContainer} data-product-detail="true">
@@ -590,32 +568,20 @@ export default function ProductDetail({
             {title.subtitle && <span className={pp.titleSub}>{title.subtitle}</span>}
           </h1>
 
-          {product.shortDescription && (
-            <div className={pp.lead}>
-              <div
-                ref={shortDescriptionRef}
-                className={`${pp.leadText} ${!showFullShortDescription ? pp.leadCollapsed : ""}`}
-                dangerouslySetInnerHTML={{ __html: sanitizeRichText(product.shortDescription) }}
-              />
-              {isShortDescriptionOverflowing && (
-                <button
-                  type="button"
-                  className={pp.leadToggle}
-                  aria-expanded={showFullShortDescription}
-                  onClick={() => setShowFullShortDescription((current) => !current)}
-                >
-                  {showFullShortDescription ? (en ? "Show less" : "ნაკლების ნახვა") : (en ? "Show more" : "მეტის ნახვა")}
-                </button>
-              )}
-            </div>
-          )}
-
           <div className={pp.chips}>
             <span className={pp.chip}><em>{en ? "Code" : "კოდი"}</em>{product.id}</span>
             {product.sku && <span className={pp.chip} title={en ? "Manufacturer code" : "მწარმოებლის კოდი"}>{product.sku}</span>}
             {product.model && (product.officialUrl ? (
-              <a className={pp.chip} href={product.officialUrl} target="_blank" rel="noopener noreferrer nofollow" title={en ? "Model — official page" : "მოდელი — ოფიციალური გვერდი"}>
-                {product.model} <span aria-hidden="true">↗</span>
+              <a
+                className={`${pp.chip} ${pp.officialChip}`}
+                href={product.officialUrl}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                title={en ? "Open the manufacturer's official page" : "მწარმოებლის ოფიციალური გვერდის გახსნა"}
+              >
+                <Icon size={15}><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></Icon>
+                {product.model}
+                <span className={pp.officialTag}>{en ? "Official site" : "ოფიციალური საიტი"} <span aria-hidden="true">↗</span></span>
               </a>
             ) : (
               <span className={pp.chip} title={en ? "Model" : "მოდელი"}>{product.model}</span>
@@ -743,7 +709,7 @@ export default function ProductDetail({
         <div className={pp.tabs} role="tablist" aria-label={en ? "Product information" : "პროდუქტის ინფორმაცია"}>
           {([
             ["details", en ? "Product details" : "პროდუქტის დეტალები"],
-            ["reviews", en ? "Reviews" : "მიმოხილვა"],
+            ["overview", en ? "Product overview" : "პროდუქტის მიმოხილვა"],
           ] as const).map(([tab, label]) => (
             <button
               key={tab}
@@ -755,7 +721,6 @@ export default function ProductDetail({
               onClick={() => setActiveInfoTab(tab)}
             >
               {label}
-              {tab === "reviews" && <span className={pp.tabCount}>{product.ratingCount ?? 0}</span>}
             </button>
           ))}
         </div>
@@ -815,8 +780,15 @@ export default function ProductDetail({
                                 <dt>{spec.label}</dt>
                                 <dd>
                                   {product.officialUrl && isModelSpec(spec.label) ? (
-                                    <a href={product.officialUrl} target="_blank" rel="noopener noreferrer nofollow">
-                                      {spec.value} <span aria-hidden="true">↗</span>
+                                    <a
+                                      className={pp.officialLink}
+                                      href={product.officialUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer nofollow"
+                                      title={en ? "Open the manufacturer's official page" : "მწარმოებლის ოფიციალური გვერდის გახსნა"}
+                                    >
+                                      {spec.value}
+                                      <span className={pp.officialTag}><Icon size={15}><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" /></Icon> {en ? "Official site" : "ოფიციალური საიტი"} <span aria-hidden="true">↗</span></span>
                                     </a>
                                   ) : flag ? (
                                     <span className={`${pp.specFlag} ${flag === "yes" ? pp.specFlagYes : ""}`}>
@@ -839,7 +811,11 @@ export default function ProductDetail({
             </div>
           )}
 
-          {activeInfoTab === "details" && (product.descriptionHtml || technicalOverviewHtml) && (
+          {activeInfoTab === "overview" && overviewEmpty && (
+            <p className={pp.emptyTab}>{en ? "Product overview is not available." : "პროდუქტის მიმოხილვა არ არის დამატებული."}</p>
+          )}
+
+          {activeInfoTab === "overview" && !overviewEmpty && (
             <div className={pp.texts}>
               {product.descriptionHtml && (
                 <div
@@ -856,9 +832,6 @@ export default function ProductDetail({
             </div>
           )}
 
-          {activeInfoTab === "reviews" && (
-            <p className={pp.emptyTab}>{en ? "There are no reviews yet." : "მიმოხილვები ჯერ არ არის."}</p>
-          )}
         </div>
       </section>
 

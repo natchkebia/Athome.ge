@@ -1,5 +1,6 @@
 import { apiRequest } from "./client";
-import type { ConfiguratorIssue, ConfiguratorProductCard } from "./configurator";
+import type { ConfiguratorBrandFacet, ConfiguratorIssue, ConfiguratorProductCard } from "./configurator";
+import type { StorefrontCategoryFilter } from "./storefront";
 
 export type PrebuiltPart = {
   slot: string;
@@ -36,6 +37,28 @@ export type PrebuiltOptionsResponse = {
   currentUnitPrice: number;
   hiddenByCompatibility: number;
   options: PrebuiltOption[];
+  // Facets/paging (backend 2026-12-04 "prebuilt swap filters"). Absent on older backends.
+  /** Attribute facets — same CategoryFilterDto as the category page and configurator; compatible parts only. */
+  filters?: StorefrontCategoryFilter[];
+  brands?: ConfiguratorBrandFacet[];
+  page?: number;
+  pageSize?: number;
+  totalCount?: number;
+  totalPages?: number;
+};
+
+export type PrebuiltOptionsQuery = {
+  search?: string;
+  brandSlugs?: string[];
+  minPrice?: number;
+  maxPrice?: number;
+  /** code → values; one `attr=code:v1|v2` per code (OR inside, AND between codes). */
+  attributes?: Record<string, string[]>;
+  /** code → [min, max]; either bound may be missing. */
+  ranges?: Record<string, (number | undefined)[]>;
+  sortBy?: string;
+  page?: number;
+  pageSize?: number;
 };
 
 export type PrebuiltSwap = { componentProductId: number };
@@ -57,11 +80,42 @@ export function getPrebuiltConfiguration(productId: number) {
   });
 }
 
-export function getPrebuiltSlotOptions(productId: number, slot: string) {
+export function getPrebuiltSlotOptions(productId: number, slot: string, params: PrebuiltOptionsQuery = {}) {
   return apiRequest<PrebuiltOptionsResponse>(
     `/api/storefront/prebuilt/${productId}/slots/${encodeURIComponent(slot)}/options`,
-    { query: { page: 1, pageSize: 1000 }, useProxy: true },
+    {
+      query: {
+        search: params.search?.trim() || undefined,
+        // Repeated keys (brandSlugs=a&brandSlugs=b, attr=…&attr=…) — never comma-joined.
+        brandSlugs: params.brandSlugs?.length ? params.brandSlugs : undefined,
+        minPrice: params.minPrice,
+        maxPrice: params.maxPrice,
+        attr: Object.entries(params.attributes ?? {})
+          .filter(([, values]) => values.length > 0)
+          .map(([code, values]) => `${code}:${values.join("|")}`),
+        range: Object.entries(params.ranges ?? {})
+          .filter(([, bounds]) => bounds.length >= 2 && (bounds[0] != null || bounds[1] != null))
+          .map(([code, bounds]) => `${code}:${bounds[0] ?? ""}:${bounds[1] ?? ""}`),
+        sortBy: params.sortBy,
+        page: params.page ?? 1,
+        pageSize: params.pageSize ?? 1000,
+      },
+      useProxy: true,
+    },
   );
+}
+
+/** All pages of the options list (the swap modal shows one scrollable list). */
+export async function getAllPrebuiltSlotOptions(productId: number, slot: string, params: PrebuiltOptionsQuery = {}) {
+  const first = await getPrebuiltSlotOptions(productId, slot, { ...params, page: 1 });
+  const totalPages = Math.min(first.totalPages ?? 1, 20);
+  if (totalPages <= 1) return first;
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, index) =>
+      getPrebuiltSlotOptions(productId, slot, { ...params, page: index + 2, pageSize: first.pageSize ?? params.pageSize }),
+    ),
+  );
+  return { ...first, options: [...first.options, ...rest.flatMap((page) => page.options)] };
 }
 
 export function quotePrebuiltConfiguration(productId: number, swaps: PrebuiltSwap[]) {

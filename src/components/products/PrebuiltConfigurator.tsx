@@ -17,8 +17,9 @@ import { cacheProductInfo } from "@/lib/commerce/guestStore";
 import { resolveStockShortfallPart } from "@/lib/commerce/stockShortfall";
 import { normalizeMediaUrl } from "@/lib/storefront/products";
 import {
+  getAllPrebuiltSlotOptions,
   getPrebuiltConfiguration,
-  getPrebuiltSlotOptions,
+  type PrebuiltOptionsResponse,
   quotePrebuiltConfiguration,
   type PrebuiltConfiguration,
   type PrebuiltPart,
@@ -96,6 +97,47 @@ type Props = {
   onQuotedPartsChange?: (parts: PrebuiltPart[] | null) => void;
 };
 
+function mapPrebuiltOptions(result: PrebuiltOptionsResponse, slot: string): ConfiguratorProduct[] {
+  return result.options.map(({ product, priceDelta, newPrice }) => ({
+    id: product.id,
+    category: categoryForSlot(slot),
+    title: product.name ?? "",
+    slug: product.slug ?? undefined,
+    image: normalizeMediaUrl(product.thumbnailUrl ?? undefined) || "/images/case.webp",
+    price: product.effectivePrice,
+    stock: Math.max(0, product.stockQuantity ?? 0),
+    stockStatus: product.stockStatus ?? undefined,
+    hasOwnStock: product.hasOwnStock ?? undefined,
+    compatibilityStatus: product.compatibilityStatus ?? undefined,
+    specs: (product.keySpecs ?? []).map((spec) => ({ label: spec.label ?? "", value: spec.value ?? "" })),
+    priceDelta,
+    configuredPrice: newPrice,
+  }));
+}
+
+function priceBoundsOf(items: ConfiguratorProduct[]): [number, number] {
+  return items.length
+    ? [Math.floor(Math.min(...items.map((item) => item.price))), Math.ceil(Math.max(...items.map((item) => item.price)))]
+    : [0, 0];
+}
+
+/** Price limits worth sending: only a bound the user actually moved inside the list's range. */
+function priceQuery(price: [number, number], bounds: [number, number]) {
+  const [minimum, maximum] = price;
+  return {
+    minPrice: minimum > 0 && minimum > bounds[0] ? minimum : undefined,
+    maxPrice: maximum > 0 && maximum < bounds[1] ? maximum : undefined,
+  };
+}
+
+function hasActiveFilters(values: DynamicFilterValues, bounds: [number, number]) {
+  const price = priceQuery(values.price, bounds);
+  return values.brandSlugs.length > 0 ||
+    Object.values(values.attributes).some((items) => items.length > 0) ||
+    Object.values(values.ranges).some((range) => range.length > 0) ||
+    price.minPrice !== undefined || price.maxPrice !== undefined;
+}
+
 export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQuotedPartsChange }: Props) {
   const en = useStorefrontLocale() === "en";
   const router = useRouter();
@@ -113,6 +155,9 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
   const [options, setOptions] = useState<ConfiguratorProduct[]>([]);
   const [brands, setBrands] = useState<ConfiguratorBrandFacet[]>([]);
   const [filters, setFilters] = useState<StorefrontCategoryFilter[]>([]);
+  // Facets of the unfiltered list from the prebuilt options endpoint; null → older backend
+  // without facets, so the configurator slot endpoint is used for them instead.
+  const [initialFacets, setInitialFacets] = useState<{ brands: ConfiguratorBrandFacet[]; filters: StorefrontCategoryFilter[] } | null>(null);
   const [hidden, setHidden] = useState(0);
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [filteringOptions, setFilteringOptions] = useState(false);
@@ -179,29 +224,22 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
     setOptions([]);
     setBrands([]);
     setFilters([]);
+    setInitialFacets(null);
     setFilterValues(EMPTY_FILTERS);
     try {
-      const result = await getPrebuiltSlotOptions(productId, part.slot);
+      const result = await getAllPrebuiltSlotOptions(productId, part.slot);
       setHidden(result.hiddenByCompatibility ?? 0);
       setCurrentPart({
         name: result.currentName || part.productName,
         slug: result.currentSlug !== undefined ? result.currentSlug : part.slug,
       });
-      const mapped = result.options.map(({ product, priceDelta, newPrice }) => ({
-        id: product.id,
-        category: categoryForSlot(part.slot),
-        title: product.name ?? "",
-        slug: product.slug ?? undefined,
-        image: normalizeMediaUrl(product.thumbnailUrl ?? undefined) || "/images/case.webp",
-        price: product.effectivePrice,
-        stock: Math.max(0, product.stockQuantity ?? 0),
-        stockStatus: product.stockStatus ?? undefined,
-        hasOwnStock: product.hasOwnStock ?? undefined,
-        compatibilityStatus: product.compatibilityStatus ?? undefined,
-        specs: (product.keySpecs ?? []).map((spec) => ({ label: spec.label ?? "", value: spec.value ?? "" })),
-        priceDelta,
-        configuredPrice: newPrice,
-      }));
+      const mapped = mapPrebuiltOptions(result, part.slot);
+      if (Array.isArray(result.filters)) {
+        const facets = { brands: result.brands ?? [], filters: result.filters };
+        setInitialFacets(facets);
+        setBrands(facets.brands);
+        setFilters(facets.filters);
+      }
       setAllOptions(mapped);
       setOptions(mapped);
     } finally { setLoadingOptions(false); }
@@ -209,10 +247,42 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
 
   useEffect(() => {
     if (!openSlot || allOptions.length === 0) return;
+    let active = true;
+
+    if (initialFacets) {
+      // Backend facets: options and counts come from the prebuilt endpoint and only
+      // cover parts compatible with this build. Re-fetched on every filter change.
+      const bounds = priceBoundsOf(allOptions);
+      if (!hasActiveFilters(filterValues, bounds)) {
+        setOptions(allOptions);
+        setBrands(initialFacets.brands);
+        setFilters(initialFacets.filters);
+        setFilteringOptions(false);
+        return;
+      }
+      setFilteringOptions(true);
+      void getAllPrebuiltSlotOptions(productId, openSlot, {
+        brandSlugs: filterValues.brandSlugs,
+        ...priceQuery(filterValues.price, bounds),
+        attributes: filterValues.attributes,
+        ranges: filterValues.ranges,
+      }).then((result) => {
+        if (!active) return;
+        setOptions(mapPrebuiltOptions(result, openSlot));
+        setBrands(result.brands ?? []);
+        setFilters(result.filters ?? []);
+      }).catch(() => {
+        if (active) setOptions(allOptions);
+      }).finally(() => {
+        if (active) setFilteringOptions(false);
+      });
+      return () => { active = false; };
+    }
+
+    // Older backend (no facets on the prebuilt endpoint): facets from the configurator
+    // slot endpoint, intersected with the compatible options list.
     const backendSlot = backendSlotForPart(openSlot);
     if (!backendSlot) return;
-
-    let active = true;
     setFilteringOptions(true);
     const [minimum, maximum] = filterValues.price;
     void getConfiguratorSlotProducts(backendSlot, {
@@ -236,7 +306,7 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
     });
 
     return () => { active = false; };
-  }, [allOptions, filterValues, openSlot]);
+  }, [allOptions, filterValues, initialFacets, openSlot, productId]);
 
   useEffect(() => {
     if (!requestedSlot || autoOpenedSlot.current === requestedSlot || parts.length === 0) return;
@@ -346,7 +416,7 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
 
   if (!base || base.parts.length === 0) return null;
   const blocking = quote?.blockingIssues ?? [];
-  const bounds: [number, number] = allOptions.length ? [Math.floor(Math.min(...allOptions.map((item) => item.price))), Math.ceil(Math.max(...allOptions.map((item) => item.price)))] : [0, 0];
+  const bounds = priceBoundsOf(allOptions);
   const showCartBar = !editingCart && swaps.length > 0;
   const totalPrice = quote?.totalPrice ?? quote?.price ?? base.basePrice;
   const totalDelta = quote?.priceDelta ?? changes.reduce((sum, change) => sum + change.delta, 0);
