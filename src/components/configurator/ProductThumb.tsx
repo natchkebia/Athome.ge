@@ -12,16 +12,19 @@ export default function ProductThumb({
   src,
   alt,
   width = 200,
+  fallbackSrc = LOGO_FALLBACK,
 }: {
   src?: string;
   alt: string;
   width?: number;
+  /** Shown when the product has no photo or it fails to load (e.g. the slot icon). */
+  fallbackSrc?: string;
 }) {
-  const normalizedSrc = normalizeMediaUrl(src, LOGO_FALLBACK);
+  const normalizedSrc = normalizeMediaUrl(src, fallbackSrc);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const optimizedSrc = img(normalizedSrc, width);
-  const imgSrc = failedSrc === optimizedSrc ? LOGO_FALLBACK : optimizedSrc;
-  const srcSet = imgSrc === LOGO_FALLBACK ? undefined : imgSrcset(normalizedSrc, width);
+  const imgSrc = failedSrc === optimizedSrc ? fallbackSrc : optimizedSrc;
+  const srcSet = imgSrc === fallbackSrc ? undefined : imgSrcset(normalizedSrc, width);
 
   return (
     <img
@@ -31,7 +34,7 @@ export default function ProductThumb({
       loading="lazy"
       decoding="async"
       onError={() => {
-        if (imgSrc !== LOGO_FALLBACK) setFailedSrc(optimizedSrc);
+        if (imgSrc !== fallbackSrc) setFailedSrc(optimizedSrc);
       }}
     />
   );

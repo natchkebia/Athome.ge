@@ -2,17 +2,46 @@
 
 import { useState } from "react";
 import type { BankTransferDetails } from "@/lib/api/checkout";
+import { BankTransferInvoiceError, downloadBankTransferInvoice } from "@/lib/api/orders";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import styles from "./BankTransferInstructions.module.scss";
 
-export default function BankTransferInstructions({ details, orderNumber, amount, currency }: {
+export default function BankTransferInstructions({ details, orderNumber, amount, currency, email }: {
   details?: BankTransferDetails | null;
   orderNumber: string;
   amount: number;
   currency: string;
+  /** Guest checkout email; signed-in shoppers are identified by their token. */
+  email?: string | null;
 }) {
   const en = useStorefrontLocale() === "en";
   const [notice, setNotice] = useState("");
+  const [downloading, setDownloading] = useState(false);
+  const [invoiceError, setInvoiceError] = useState("");
+
+  async function downloadInvoice() {
+    setDownloading(true);
+    setInvoiceError("");
+    try {
+      const guestEmail = email || sessionStorage.getItem("pendingOrderEmail");
+      await downloadBankTransferInvoice(orderNumber, guestEmail);
+    } catch (error) {
+      const reason = error instanceof BankTransferInvoiceError ? error.reason : "failed";
+      setInvoiceError(
+        reason === "unavailable"
+          ? (en ? "The invoice cannot be generated right now. Please use the invoice we emailed you." : "ინვოისი ახლა ვერ იქმნება. გამოიყენეთ მეილზე მიღებული ინვოისი.")
+          : reason === "emailRequired"
+            ? (en ? "Your order email is required to download the invoice. Please use the invoice we emailed you." : "ინვოისის ჩამოსატვირთად შეკვეთის ელფოსტაა საჭირო. გამოიყენეთ მეილზე მიღებული ინვოისი.")
+            : reason === "notFound"
+              ? (en ? "The order was not found." : "შეკვეთა ვერ მოიძებნა.")
+              : reason === "notBankTransfer"
+                ? (en ? "This order is not paid by bank transfer." : "ეს შეკვეთა გადარიცხვით არ არის.")
+                : (en ? "Could not download the invoice. Please try again." : "ინვოისის ჩამოტვირთვა ვერ მოხერხდა. სცადეთ თავიდან."),
+      );
+    } finally {
+      setDownloading(false);
+    }
+  }
   const reference = details?.paymentReference || orderNumber;
   const total = details?.amount ?? amount;
   const code = details?.currency || currency;
@@ -37,6 +66,12 @@ export default function BankTransferInstructions({ details, orderNumber, amount,
       <div className={styles.row}><code>{account.iban}</code><button type="button" onClick={() => copy(account.iban)}>{en ? "Copy IBAN" : "IBAN-ის კოპირება"}</button></div>
     </div>)}
     {details?.instructions && <p>{details.instructions}</p>}
+    <div className={styles.invoiceRow}>
+      <button type="button" className={styles.invoiceButton} disabled={downloading} onClick={() => void downloadInvoice()}>
+        {downloading ? (en ? "Loading…" : "იტვირთება…") : (en ? "Download invoice" : "ინვოისის ჩამოტვირთვა")}
+      </button>
+      {invoiceError && <span className={styles.invoiceError} role="alert">{invoiceError}</span>}
+    </div>
     <span role="status" aria-live="polite">{notice}</span>
   </section>;
 }

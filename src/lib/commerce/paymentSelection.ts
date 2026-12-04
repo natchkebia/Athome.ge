@@ -1,6 +1,6 @@
 export type PaymentHint = { method: "card" | "installment" | "splitPayment"; bank: "tbc" | "bog" | "credo" };
-export const PRODUCT_PAYMENT_OPTIONS: (PaymentHint & { labelKa: string; labelEn: string; icon: string })[] = [
-  { method: "card", bank: "tbc", labelKa: "საბანკო ბარათები", labelEn: "Bank cards", icon: "/icons/flitt-payment.png" },
+export const PRODUCT_PAYMENT_OPTIONS: (PaymentHint & { labelKa: string; labelEn: string; icon: string; extraIcons?: string[] })[] = [
+  { method: "card", bank: "tbc", labelKa: "ნებისმიერი ბარათით გადახდა", labelEn: "Pay with any card", icon: "/icons/flitt-payment.png", extraIcons: ["/icons/visa-mark.svg", "/icons/mastercard-mark.svg"] },
   { method: "card", bank: "bog", labelKa: "საქართველოს ბანკის ბარათი", labelEn: "Bank of Georgia card", icon: "/icons/Bank_of_Georgia.svg" },
   { method: "installment", bank: "bog", labelKa: "საქართველოს ბანკის განვადება", labelEn: "Bank of Georgia installment", icon: "/icons/Bank_of_Georgia.svg" },
   { method: "installment", bank: "tbc", labelKa: "თიბისი განვადება", labelEn: "TBC installment", icon: "/icons/Tbc.svg" },

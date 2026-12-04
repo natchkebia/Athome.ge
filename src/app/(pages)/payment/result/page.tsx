@@ -164,7 +164,7 @@ function PaymentStatusContent() {
   if (status.state === "cancelled") return <StatusCard icon="failed" title="შეკვეთა გაუქმებულია" text={`შეკვეთა ${status.orderNumber} გაუქმებულია. ხელახლა გადახდა ამ შეკვეთაზე შეუძლებელია.`} />;
   if (status.state === "awaitingBankTransfer") {
     return <StatusCard icon="pending" title="საბანკო გადარიცხვა" text={`შეკვეთა ${status.orderNumber}`}>
-      <BankTransferInstructions details={status.bankTransfer} orderNumber={status.orderNumber} amount={status.totalAmount} currency={status.currency} />
+      <BankTransferInstructions details={status.bankTransfer} orderNumber={status.orderNumber} amount={status.totalAmount} currency={status.currency} email={summary?.contactData?.email} />
     </StatusCard>;
   }
   if (status.state === "installmentPending") {

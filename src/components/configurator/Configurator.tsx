@@ -25,11 +25,13 @@ import { normalizeMediaUrl } from "@/lib/storefront/products";
 import {
   FRONTEND_TO_BACKEND_SLOT,
   PERIPHERAL_SLUGS,
+  isAccessorySlot,
   checkConfiguratorBuild,
   getConfiguratorBuild,
   getConfiguratorSlots,
   getConfiguratorSlotProducts,
   saveConfiguratorBuild,
+  type ConfiguratorAddMode,
   type ConfiguratorBuildSlot,
   type ConfiguratorBrandFacet,
   type ConfiguratorCheckResult,
@@ -88,6 +90,10 @@ function translateCompatibilityIssue(issue: ConfiguratorIssue, en: boolean) {
       return en ? "The CPU cooler is too tall for the selected case." : "პროცესორის ქულერის სიმაღლე არჩეული ქეისისთვის ზედმეტად დიდია.";
     case "RAM_SLOT_COUNT_EXCEEDED":
       return en ? "This build has more memory modules than the motherboard has slots." : "ამ ბილდში ოპერატიულის მოდულების რაოდენობა აღემატება დედა დაფის სლოტებს.";
+    case "RAM_MIXED_MODELS":
+      return en
+        ? "Use one memory model per computer — add the same kit."
+        : "ერთ კომპიუტერში ერთი მოდელის ოპერატიული; დაამატეთ იგივე კიტი.";
     case "SLOT_ACCEPTS_ONE_ONLY":
       return en ? "This slot accepts only one component." : "ამ სლოტში მხოლოდ ერთი კომპონენტის არჩევაა შესაძლებელი.";
     case "STORAGE_M2_SLOTS_EXCEEDED":
@@ -248,6 +254,14 @@ const BACKEND_SLOT_META: Record<string, Pick<ConfiguratorCategory, "key" | "titl
   storagehdd: { key: "drive", title: "მყარი დისკი", icon: "/images/Harddrive.webp" },
   storagedrive: { key: "storageDrive", title: "საცავი", icon: "/images/Harddrive.webp" },
   casefan: { key: "caseFan", title: "ქეისის ქულერი", icon: "/images/fan.webp" },
+  // Optional set accessories (F3). `backend:` keys keep them on the configurator
+  // API instead of the legacy gaming-zone peripherals fallback.
+  monitor: { key: "backend:monitor", title: "მონიტორი", icon: "/images/monitor.svg" },
+  keyboard: { key: "backend:keyboard", title: "კლავიატურა", icon: "/images/keyboard.svg" },
+  mouse: { key: "backend:mouse", title: "მაუსი", icon: "/images/mouse.svg" },
+  headset: { key: "backend:headset", title: "ყურსასმენი", icon: "/images/headphones.svg" },
+  speaker: { key: "backend:speaker", title: "დინამიკი", icon: "/images/speaker.svg" },
+  mousepad: { key: "backend:mousepad", title: "მაუსპადი", icon: "/images/mouse.svg" },
 };
 
 const EN_CATEGORY_TITLES: Partial<Record<ConfiguratorCategoryKey, string>> = {
@@ -256,6 +270,8 @@ const EN_CATEGORY_TITLES: Partial<Record<ConfiguratorCategoryKey, string>> = {
   storage: "SSD storage", storageDrive: "Storage", caseFan: "Case fan", os: "System license", monitor: "Monitor",
   headphones: "Headset", keyboard: "Keyboard", mouse: "Mouse", microphone: "Microphone",
   speaker: "Speakers",
+  "backend:monitor": "Monitor", "backend:keyboard": "Keyboard", "backend:mouse": "Mouse",
+  "backend:headset": "Headset", "backend:speaker": "Speakers", "backend:mousepad": "Mouse pad",
 };
 
 // backend slot -> a representative frontend key (for reconstructing a loaded build)
@@ -338,6 +354,8 @@ export default function Configurator() {
   const [modalTotalCount, setModalTotalCount] = useState(0);
   const [selectionHints, setSelectionHints] = useState<string[]>([]);
   const [modalPorts, setModalPorts] = useState<ConfiguratorPortUsage[]>([]);
+  const [modalAddMode, setModalAddMode] = useState<ConfiguratorAddMode | null>(null);
+  const [hiddenBySameModel, setHiddenBySameModel] = useState(0);
   const [compatibilityFilterEnabled, setCompatibilityFilterEnabled] = useState(true);
   const [servedSlots, setServedSlots] = useState<ConfiguratorSlotDefinition[] | null>(null);
 
@@ -388,7 +406,20 @@ export default function Configurator() {
     });
   }, [servedSlots]);
 
-  const visibleCategories = showPeripherals ? peripheralCategories : servedSystemCategories;
+  // F3: the switch's second view shows the backend's set accessories; older
+  // backends without them keep the legacy local peripherals list.
+  const pcCategories = useMemo(
+    () => servedSystemCategories.filter((category) => !isAccessorySlot(backendSlotForCategory(category.key))),
+    [servedSystemCategories],
+  );
+  const accessoryCategories = useMemo(
+    () => servedSystemCategories.filter((category) => isAccessorySlot(backendSlotForCategory(category.key))),
+    [servedSystemCategories],
+  );
+  const hasAccessorySlots = accessoryCategories.length > 0;
+  const visibleCategories = showPeripherals
+    ? (hasAccessorySlots ? accessoryCategories : peripheralCategories)
+    : pcCategories;
   const selectedCategoryDefinition = selectedCategory
     ? servedSystemCategories.find((category) => category.key === selectedCategory)
     : undefined;
@@ -414,12 +445,16 @@ export default function Configurator() {
     setModalLoading(true);
     setModalError(null);
     setModalProducts([]);
+    setModalAddMode(null);
+    setHiddenBySameModel(0);
 
+    // Each unit is sent once: two identical sticks consume two slots (addMode=full).
     const selectedIds = compatibilityFilterEnabled
       ? (Object.keys(selectedProducts) as ConfiguratorCategoryKey[])
       // Single slots replace their current item; multi slots keep existing items in the check.
       .filter((key) => (key !== selectedCategory || selectedCategoryDefinition?.acceptsMultiple) && Boolean(backendSlotForCategory(key)))
-          .flatMap((key) => selectedProducts[key]?.map((item) => Number(item.id)) ?? [])
+          .flatMap((key) => selectedProducts[key]?.flatMap((item) =>
+            Array.from({ length: Math.max(1, item.quantity || 1) }, () => Number(item.id))) ?? [])
           .filter((id) => Number.isInteger(id) && id > 0)
       : [];
     const request = backendSlot
@@ -452,6 +487,8 @@ export default function Configurator() {
         setModalTotalCount(response.totalCount ?? items.length);
         setSelectionHints(response.selectionHints ?? []);
         setModalPorts(response.ports ?? []);
+        setModalAddMode(response.addMode ?? null);
+        setHiddenBySameModel(response.hiddenBySameModel ?? 0);
         setModalProducts(
           (items ?? []).map((card) => adaptCard(card, selectedCategory))
         );
@@ -576,7 +613,7 @@ export default function Configurator() {
     const prices = modalProducts.map((product) => product.price);
     return [Math.floor(Math.min(...prices)), Math.ceil(Math.max(...prices))];
   }, [modalProducts]);
-  const recommendedCategories = servedSystemCategories.filter((category) => category.isRecommended);
+  const recommendedCategories = pcCategories.filter((category) => category.isRecommended);
   const recommendedFilled = recommendedCategories.filter(
     (category) => (selectedProducts[category.key]?.length ?? 0) > 0,
   ).length;
@@ -886,6 +923,38 @@ export default function Configurator() {
     if (lastGuestBuildToken === token) setLastGuestBuildToken(null);
   }, [lastGuestBuildToken]);
 
+  const renderCategoryCard = (category: ConfiguratorCategory) => {
+    const categoryProducts = selectedProducts[category.key] || [];
+    const isAirCoolerBlocked = category.key === "cooler" && categoryProducts.length === 0 && hasLiquidCooler;
+    const isLiquidCoolerBlocked = category.key === "liquidCooler" && categoryProducts.length === 0 && hasAirCooler;
+    const isCoolerBlocked = isAirCoolerBlocked || isLiquidCoolerBlocked;
+    const hasCategoryConflict = Boolean(
+      coolerConflictIssue &&
+      (category.key === "cooler" || category.key === "liquidCooler") &&
+      categoryProducts.some((product) =>
+        !coolerConflictIssue.involvedProductIds?.length ||
+        coolerConflictIssue.involvedProductIds.includes(product.id),
+      ),
+    );
+
+    return (
+      <ConfiguratorCategoryCard
+        key={category.key}
+        category={category}
+        selectedProducts={categoryProducts}
+        disabled={isCoolerBlocked}
+        restrictionMessage={isCoolerBlocked
+          ? (en ? "Cooling is already selected" : "გაგრილება უკვე არჩეულია")
+          : undefined}
+        compatibilityIssue={hasCategoryConflict
+          ? translateCompatibilityIssue(coolerConflictIssue!, en)
+          : undefined}
+        onClick={() => setSelectedCategory(category.key)}
+        onRemove={() => handleRemoveProduct(category.key)}
+      />
+    );
+  };
+
   const breadcrumbs = en
     ? [{ label: "Home", href: "/" }, { label: "Configurator" }]
     : [{ label: "მთავარი გვერდი", href: "/" }, { label: "კონფიგურატორი" }];
@@ -998,37 +1067,7 @@ export default function Configurator() {
               )}
 
               <div className={styles.grid}>
-                {visibleCategories.map((category) => {
-                  const categoryProducts = selectedProducts[category.key] || [];
-                  const isAirCoolerBlocked = category.key === "cooler" && categoryProducts.length === 0 && hasLiquidCooler;
-                  const isLiquidCoolerBlocked = category.key === "liquidCooler" && categoryProducts.length === 0 && hasAirCooler;
-                  const isCoolerBlocked = isAirCoolerBlocked || isLiquidCoolerBlocked;
-                  const hasCategoryConflict = Boolean(
-                    coolerConflictIssue &&
-                    (category.key === "cooler" || category.key === "liquidCooler") &&
-                    categoryProducts.some((product) =>
-                      !coolerConflictIssue.involvedProductIds?.length ||
-                      coolerConflictIssue.involvedProductIds.includes(product.id),
-                    ),
-                  );
-
-                  return (
-                    <ConfiguratorCategoryCard
-                      key={category.key}
-                      category={category}
-                      selectedProducts={categoryProducts}
-                      disabled={isCoolerBlocked}
-                      restrictionMessage={isCoolerBlocked
-                        ? (en ? "Cooling is already selected" : "გაგრილება უკვე არჩეულია")
-                        : undefined}
-                      compatibilityIssue={hasCategoryConflict
-                        ? translateCompatibilityIssue(coolerConflictIssue!, en)
-                        : undefined}
-                      onClick={() => setSelectedCategory(category.key)}
-                      onRemove={() => handleRemoveProduct(category.key)}
-                    />
-                  );
-                })}
+                {visibleCategories.map(renderCategoryCard)}
               </div>
             </section>
 
@@ -1072,6 +1111,8 @@ export default function Configurator() {
             selectionHints={selectionHints}
             acceptsMultiple={selectedCategoryDefinition?.acceptsMultiple ?? false}
             ports={modalPorts.length > 0 ? modalPorts : checkResult?.ports ?? []}
+            addMode={modalAddMode}
+            hiddenBySameModel={hiddenBySameModel}
             onClearCompatibilityFilter={() => setCompatibilityFilterEnabled(false)}
             onRetry={() => setModalRequestVersion((version) => version + 1)}
           />

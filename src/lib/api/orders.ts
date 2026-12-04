@@ -207,3 +207,84 @@ export function getOrderPaymentStatus(orderNumber: string, email?: string) {
     },
   );
 }
+
+export type BankTransferInvoiceErrorReason =
+  | "emailRequired"
+  | "notFound"
+  | "notBankTransfer"
+  | "unavailable"
+  | "failed";
+
+export class BankTransferInvoiceError extends Error {
+  reason: BankTransferInvoiceErrorReason;
+  constructor(reason: BankTransferInvoiceErrorReason, status?: number) {
+    super(`Bank transfer invoice download failed: ${reason}${status ? ` (${status})` : ""}`);
+    this.name = "BankTransferInvoiceError";
+    this.reason = reason;
+  }
+}
+
+function invoiceFileName(disposition: string | null, orderNumber: string) {
+  const fallback = `invoice-${orderNumber}.pdf`;
+  if (!disposition) return fallback;
+  const encoded = disposition.match(/filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i)?.[1];
+  if (encoded) {
+    try { return decodeURIComponent(encoded.trim().replace(/^"|"$/g, "")) || fallback; } catch { /* use plain name */ }
+  }
+  const plain = disposition.match(/filename\s*=\s*"?([^";]+)"?/i)?.[1]?.trim();
+  return plain || fallback;
+}
+
+/**
+ * Downloads the same bank-transfer invoice PDF that was emailed (B5).
+ * Uses fetch → blob so the JWT is sent and a guest email never lands in browser history.
+ */
+export async function downloadBankTransferInvoice(orderNumber: string, email?: string | null) {
+  const token = getStoredAuthTokens()?.accessToken ?? null;
+  const guestEmail = email?.trim();
+  if (!token && !guestEmail) throw new BankTransferInvoiceError("emailRequired");
+
+  const url = new URL(
+    `/api/storefront/orders/${encodeURIComponent(orderNumber)}/bank-transfer-invoice`,
+    window.location.origin,
+  );
+  if (!token && guestEmail) url.searchParams.set("email", guestEmail);
+
+  let response: Response;
+  try {
+    response = await fetch(url, {
+      headers: {
+        Accept: "application/pdf",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      cache: "no-store",
+    });
+  } catch {
+    throw new BankTransferInvoiceError("failed");
+  }
+
+  if (!response.ok) {
+    let code = "";
+    try {
+      const body = await response.json() as Record<string, unknown>;
+      code = String(body?.code ?? "");
+    } catch { /* non-JSON error body */ }
+    if (response.status === 400) throw new BankTransferInvoiceError("emailRequired", 400);
+    if (response.status === 404) throw new BankTransferInvoiceError("notFound", 404);
+    if (response.status === 409 && code === "NOT_A_BANK_TRANSFER_ORDER") {
+      throw new BankTransferInvoiceError("notBankTransfer", 409);
+    }
+    if (response.status === 409) throw new BankTransferInvoiceError("unavailable", 409);
+    throw new BankTransferInvoiceError("failed", response.status);
+  }
+
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = objectUrl;
+  anchor.download = invoiceFileName(response.headers.get("content-disposition"), orderNumber);
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+}

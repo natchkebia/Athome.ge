@@ -83,7 +83,7 @@ const context = action => ({ params: Promise.resolve({segments: action.split('/'
   // Execute every upstream proxy export with a mocked backend, including both product fetches.
   const files = dir => fs.readdirSync(dir, {withFileTypes:true}).flatMap(entry => entry.isDirectory() ? files(path.join(dir, entry.name)) : [path.join(dir, entry.name)]);
   let routesChecked = 0;
-  for (const file of files('src/app/api').filter(file => file.endsWith('/route.ts') && fs.readFileSync(file, 'utf8').includes('UPSTREAM_API_URL as API_BASE_URL'))) {
+  for (const file of files('src/app/api').filter(file => file.split(path.sep).join('/').endsWith('/route.ts') && fs.readFileSync(file, 'utf8').includes('UPSTREAM_API_URL as API_BASE_URL'))) {
     const route = load(file);
     for (const method of ['GET','POST','PUT','DELETE'].filter(method => typeof route[method] === 'function')) {
       let sent = false;
@@ -98,7 +98,7 @@ const context = action => ({ params: Promise.resolve({segments: action.split('/'
     }
     routesChecked++;
   }
-  assert.equal(routesChecked, 30);
+  assert.equal(routesChecked, 31);
   delete process.env.INTERNAL_API_URL;
   assert.equal(Object.keys(loader()('src/lib/api/upstream.ts').upstreamHeaders(ipRequest({'cf-connecting-ip':'203.0.113.9'}))).length,0);
 

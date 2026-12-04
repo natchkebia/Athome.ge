@@ -143,6 +143,34 @@ export default function AddressSelector({ onSelect, onCityChange, customerName, 
     onCityChange?.(city);
   }
 
+  /**
+   * F9: picking a saved address fills every visible field, the city included.
+   * The order itself still uses savedAddressId; this is for the shopper to see.
+   */
+  async function selectSavedAddress(address: CheckoutAddress) {
+    setSelectedAddress(address);
+    setSelectedCity(address.city);
+    setCityQuery(address.city);
+    setCityResults([]);
+    setCityOpen(false);
+    setAddressOpen(false);
+    onSelect(address);
+    onCityChange?.(address.city);
+
+    const city = address.city.trim();
+    if (city.length < 2) return;
+    const searchId = ++citySearchIdRef.current;
+    try {
+      const results = await searchSettlements(city);
+      if (searchId !== citySearchIdRef.current) return;
+      const wanted = city.toLocaleLowerCase();
+      const match = results.find((item) =>
+        item.nameKa?.toLocaleLowerCase() === wanted || item.nameEn?.toLocaleLowerCase() === wanted);
+      // Not found → keep the saved text as-is; never clear it.
+      if (match) setCityQuery(en ? match.nameEn || match.nameKa : match.nameKa);
+    } catch { /* The saved city text stays visible. */ }
+  }
+
   async function geocode(search: string, city: string) {
     if (!search || !city) return;
     try {
@@ -233,7 +261,8 @@ export default function AddressSelector({ onSelect, onCityChange, customerName, 
         entry = { id: typeof editingId === "string" ? editingId : crypto.randomUUID(), city: selectedCity, line1: line1.trim(), line2: line2.trim(), postalCode, coords: coords ?? undefined };
       }
       setAddresses((current) => editingId ? current.map((item) => item.id === editingId ? entry : item) : [...current, entry]);
-      setSelectedAddress(entry); onSelect(entry); onCityChange?.(entry.city); setModalOpen(false); setAddressOpen(false);
+      setModalOpen(false);
+      void selectSavedAddress(entry);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : (en ? "Address could not be saved." : "მისამართი ვერ შეინახა."));
     } finally { setSaving(false); }
@@ -282,7 +311,7 @@ export default function AddressSelector({ onSelect, onCityChange, customerName, 
         {addressOpen && <div className={styles.dropdownList}>
           {addresses.filter((address) => !selectedCity || address.city === selectedCity).map((address) => (
             <div key={address.id} className={`${styles.addressRow} ${selectedAddress?.id === address.id ? styles.active : ""}`}>
-              <div className={styles.addressText} onClick={() => { setSelectedAddress(address); setSelectedCity(address.city); onSelect(address); onCityChange?.(address.city); setAddressOpen(false); }}>
+              <div className={styles.addressText} onClick={() => { void selectSavedAddress(address); }}>
                 {[address.line1, address.line2].filter(Boolean).join(", ")}
               </div>
               <div className={styles.editIcon} onClick={(event) => { event.stopPropagation(); openEditModal(address); }}><img src="/icons/edit.svg" alt="edit" /></div>

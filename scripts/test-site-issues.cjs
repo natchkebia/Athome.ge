@@ -118,13 +118,15 @@ const delivery = load('src/lib/commerce/orderDelivery.ts');
     'next/navigation':{useRouter:()=>({push:path=>destination=path})},'next/link':{default:'link'},
     'isomorphic-dompurify':{default:{sanitize:value=>value}},'./ProductGallery':{default:'gallery'},'./StockCheck':{default:'stock'},'../shared/ProductSection':{default:'section'},'./PrebuiltConfigurator':{default:'prebuilt'},
     '@/lib/api/storefront':{},'@/lib/storefront/products':{normalizeMediaUrl:x=>x,mapStorefrontProductToCard:x=>x},
-    '@/contexts/CommerceContext':{useCommerce:()=>({addToCart:async(...args)=>{added=args;}})},
+    '@/contexts/CommerceContext':{useCommerce:()=>({addToCart:async(...args)=>{added=args;},wishlistProductIds:new Set(),toggleWishlist(){}})},
     '@/contexts/CompareContext':{useCompare:()=>({compareIds:new Set(),maxItems:4})},
     '@/contexts/ToastContext':{useToast:()=>({showToast(){}})},'@/lib/commerce/guestStore':{cacheProductInfo(){}},'@/lib/ui/flyToCart':{},'@/lib/i18n/useStorefrontLocale':locale,
   });
   const product={id:7,name:'Synthetic',sku:'TEST',slug:'test',isAvailable:true,stockStatus:'InStock',totalEffectiveQuantity:5,pricing:{effectivePrice:100},brand:{slug:'test',name:'Test'},category:{slug:'test',name:'Test'}};
+  // Payment cards sit under method tabs (card / installment / split); pick installments first.
+  tree=pdp.render({product});walk(tree).find(n=>n.type==='button'&&n.props['aria-pressed']!==undefined&&content(n)==='განვადებით').props.onClick();
   tree=pdp.render({product});const bogButton=walk(tree).find(n=>n.type==='button'&&n.props['aria-label']==='საქართველოს ბანკის განვადება');assert(bogButton);await bogButton.props.onClick();assert.equal(added[0],7);assert.equal(added[1],1);assert.equal(destination,'/delivery?method=installment&bank=bog');
-  tree=pdp.render({product:{...product,isAvailable:false}});assert(walk(tree).filter(n=>n.type==='button'&&n.props.className==='paymentOption').every(n=>n.props.disabled));
+  tree=pdp.render({product:{...product,isAvailable:false}});const bankButtons=walk(tree).filter(n=>n.type==='button'&&selection.PRODUCT_PAYMENT_OPTIONS.some(o=>o.labelKa===n.props['aria-label']));assert(bankButtons.length>0);assert(bankButtons.every(n=>n.props.disabled));
   // Mobile and desktop share the 24-item server page, never a four-item slice.
   for(const mobile of [true,false]) {
     let request;
@@ -137,5 +139,16 @@ const delivery = load('src/lib/commerce/orderDelivery.ts');
     },{localStorage:{getItem:()=>null}});
     search.render({initialQuery:'Andaseat'});await search.effects();tree=search.render({initialQuery:'Andaseat'});assert.equal(request.pageSize,24);assert.equal(request.page,2);assert.equal(walk(tree).filter(n=>n.type==='productcard').length,24);assert.equal(walk(tree).find(n=>n.type==='pagination').props.totalItems,45);
   }
-  console.log('PASS F1–F8: backend-authoritative/null badges; payment choices/default/hints and unsupported options; legacy/new pickup; order support context/hours; complete editable profile prefill and sparse clearing updates.');
+  // Discounts page: random order per load, own-warehouse deals (InStock/LowStock) always first.
+  const dealOrder=load('src/lib/storefront/dealOrder.ts');
+  const deals=[...Array(30)].map((_,i)=>({id:i,stockStatus:['SupplierStock','InStock','LowStock','SupplierStock','OutOfStock'][i%5]}));
+  const seeded=seed=>()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646;};
+  const orderA=dealOrder.randomizeDealsOwnStockFirst(deals,seeded(7)),orderB=dealOrder.randomizeDealsOwnStockFirst(deals,seeded(99));
+  for(const order of [orderA,orderB]){
+    assert.equal(JSON.stringify([...order].map(d=>d.id).sort((a,b)=>a-b)),JSON.stringify(deals.map(d=>d.id)));
+    const ranks=order.map(d=>['InStock','LowStock'].includes(d.stockStatus)?0:d.stockStatus==='SupplierStock'?1:2);
+    assert(ranks.every((rank,i)=>i===0||ranks[i-1]<=rank));
+  }
+  assert.notEqual(JSON.stringify([...orderA].map(d=>d.id)),JSON.stringify([...orderB].map(d=>d.id)));
+  console.log('PASS F1–F8: backend-authoritative/null badges; payment choices/default/hints and unsupported options; legacy/new pickup; order support context/hours; complete editable profile prefill and sparse clearing updates; random deals with own stock first.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

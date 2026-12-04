@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>კალათაში დამატების ღილაკი</title>
+<style>
+  body {
+    margin: 0;
+    padding: 32px 20px;
+    background: #f4fafb;
+    font-family: "Noto Sans Georgian", "BPG Arial", "Segoe UI", Arial, sans-serif;
+    color: #1d2a32;
+  }
+  .panel {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #dcecef;
+    border-radius: 22px;
+  }
+  .panel h2 { margin: 0 0 16px; font-size: 20px; }
+  .ghost-rows {            /* კომპონენტების სია — აქ მხოლოდ ფონად, არ იცვლება */
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+  .ghost-rows div {
+    height: 70px;
+    border: 1px solid #e3eff1;
+    border-radius: 14px;
+    background: repeating-linear-gradient(90deg, #f6fbfc 0 12px, #fff 12px 24px);
+    opacity: .7;
+  }
+
+  /* ===== ქვედა ზოლი ღილაკებით ===== */
+  .cfg-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-top: 18px;
+    border-top: 1px solid #e3eff1;
+  }
+
+  /* მეორეხარისხოვანი ღილაკი — ინვოისი (უფრო მშვიდი, რომ მთავარს არ ეჯიბრებოდეს) */
+  .btn-invoice {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border: 1.5px solid #1bbfc9;
+    border-radius: 12px;
+    background: #fff;
+    color: #12a9b3;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .btn-invoice:hover { background: #effafb; }
+  .btn-invoice svg { width: 18px; height: 18px; }
+
+  /* ===== მთავარი ღილაკი — კალათაში დამატება (ლოგოს წითელი) ===== */
+  .btn-cart {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 15px 24px;
+    border: 0;
+    border-radius: 14px;
+    background: #e8174b;
+    color: #fff;
+    font: inherit;
+    font-size: 16.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background .15s, box-shadow .15s;
+  }
+  .btn-cart:hover { background: #cf0f40; box-shadow: 0 4px 12px rgba(232, 23, 75, .28); }
+  .btn-cart:active { background: #b90c38; box-shadow: none; }
+  .btn-cart:focus-visible { outline: 3px solid #f9b9c9; outline-offset: 2px; }
+  .btn-cart svg { width: 22px; height: 22px; flex: 0 0 auto; }
+  .btn-cart__price {
+    margin-left: 4px;
+    padding-left: 12px;
+    border-left: 1px solid rgba(255, 255, 255, .45);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .cfg-actions { flex-direction: column-reverse; align-items: stretch; }
+    .btn-cart { justify-content: center; }
+    .btn-invoice { justify-content: center; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="panel">
+    <h2>მზა კომპიუტერის კონფიგურაცია</h2>
+    <div class="ghost-rows"><div></div><div></div><div></div><div></div></div>
+
+    <div class="cfg-actions">
+
+      <button class="btn-invoice" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
+        ინვოისის გადმოწერა
+      </button>
+
+      <button class="btn-cart" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.2a1 1 0 0 0 1 .8h9.5a1 1 0 0 0 1-.8L21 7H6.2"/></svg>
+        შეცვლილი კონფიგურაციის კალათაში დამატება
+        <span class="btn-cart__price">11 035 ₾</span>
+      </button>
+
+    </div>
+  </div>
+
+</body>
+</html>

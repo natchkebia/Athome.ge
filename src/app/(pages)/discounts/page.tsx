@@ -15,6 +15,7 @@ import Breadcrumb from "@/components/ breadcrumb/Breadcrumb";
 import AtHomeLoader from "@/components/shared/AtHomeLoader";
 import { getAllDealStorefrontProducts, getDealStorefrontCategories, type StorefrontDealCategory, type StorefrontProduct } from "@/lib/api/storefront";
 import { mapStorefrontProductToCard } from "@/lib/storefront/products";
+import { randomizeDealsOwnStockFirst } from "@/lib/storefront/dealOrder";
 import { useCommerce } from "@/contexts/CommerceContext";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { usePaginationPage } from "@/lib/navigation/usePaginationPage";
@@ -66,7 +67,8 @@ export default function DiscountsPage() {
       .then(([categoryItems, products]) => {
         if (!active) return;
         const inStockProducts = products.filter((product) => product.isAvailable);
-        setAvailableDeals(inStockProducts);
+        // New random order on every load; own-warehouse deals stay on top.
+        setAvailableDeals(randomizeDealsOwnStockFirst(inStockProducts));
         setCategories(categoryItems);
       })
       .catch(() => {

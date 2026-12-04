@@ -228,6 +228,7 @@ export default function Step5Complete({
       {paymentState === "awaitingBankTransfer" && <BankTransferInstructions
         details={bankTransfer} orderNumber={orderNumber}
         amount={result?.totalAmount ?? 0} currency={result?.currency || "GEL"}
+        email={contactData?.email}
       />}
 
       <MessengerContactLink

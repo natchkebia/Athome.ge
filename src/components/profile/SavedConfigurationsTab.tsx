@@ -30,6 +30,12 @@ const SLOT_TO_CATEGORY: Record<ConfiguratorSlot, ConfiguratorCategoryKey> = {
   storageSsd: "storage",
   storageHdd: "drive",
   caseFan: "caseFan",
+  monitor: "backend:monitor",
+  keyboard: "backend:keyboard",
+  mouse: "backend:mouse",
+  headset: "backend:headset",
+  speaker: "backend:speaker",
+  mousepad: "backend:mousepad",
 };
 
 export default function SavedConfigurationsTab() {

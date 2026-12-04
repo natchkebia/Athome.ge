@@ -35,7 +35,6 @@ export default function InfoTab({
     new: false,
     repeat: false,
   });
-  const [editable, setEditable] = useState<Record<string, boolean>>({});
   const [form, setForm] = useState({
     firstName: user.firstName,
     lastName: user.lastName,
@@ -74,9 +73,6 @@ export default function InfoTab({
       representativeName: user.representativeName ?? "",
     });
   }, [user]);
-
-  const toggleEdit = (field: string) =>
-    setEditable((p) => ({ ...p, [field]: !p[field] }));
 
   const togglePassword = (field: "old" | "new" | "repeat") =>
     setShowPasswords((p) => ({ ...p, [field]: !p[field] }));
@@ -133,13 +129,13 @@ export default function InfoTab({
     setIsSaving(true);
 
     try {
+      // Partial update: only changed fields are sent; "" clears a field on the backend.
       const changes = Object.fromEntries(Object.entries(form).filter(([key, value]) => key !== "email" && value !== (user[key as keyof AuthUser] ?? (key === "accountType" ? "physical" : ""))));
       if (!Object.keys(changes).length) return;
       if (changes.personalNumber && !/^\d{11}$/.test(String(changes.personalNumber))) throw new Error("პირადი ნომერი უნდა იყოს 11 ციფრი");
       const updatedUser = await updateCheckoutProfile(changes);
       storeProfileGender(gender);
       onUserChange(updatedUser);
-      setEditable({});
       setFeedback({
         type: "success",
         text: "პროფილი წარმატებით განახლდა",
@@ -190,14 +186,7 @@ export default function InfoTab({
         aria-label={PROFILE_FIELD_LABELS[name]}
         placeholder={PROFILE_FIELD_LABELS[name]}
         value={value}
-        readOnly={!editable[name]}
         onChange={handleChange(name)}
-      />
-      <img
-        src="/icons/profileChange.svg"
-        alt="edit"
-        onClick={() => toggleEdit(name)}
-        className={editable[name] ? styles.activeIcon : ""}
       />
     </div>
   );

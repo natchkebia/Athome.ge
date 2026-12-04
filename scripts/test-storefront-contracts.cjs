@@ -71,11 +71,16 @@ const details = { accounts, paymentReference: 'ORD-TEST-1', amount: 1289, curren
   const submitted = await checkout.submitCheckout({ paymentMethod: 'bankTransfer', selectedBank: 'tbc' });
   assert.equal(payload.paymentMethod, 3); assert.equal(payload.selectedBank, 'BOG'); assert.equal(submitted.paymentMethod, 'bankTransfer');
   const copied = [];
-  const panel = component('src/components/checkout/BankTransferInstructions.tsx', { '@/lib/i18n/useStorefrontLocale': locale }, { navigator: { clipboard: { writeText: async value => copied.push(value) } } });
-  let tree = panel.render({ details, orderNumber: 'ORD-TEST-1', amount: 1, currency: 'GEL' });
+  const invoiceDownloads = [];
+  const panel = component('src/components/checkout/BankTransferInstructions.tsx', {
+    '@/lib/i18n/useStorefrontLocale': locale,
+    '@/lib/api/orders': { downloadBankTransferInvoice: async (...args) => { invoiceDownloads.push(args); }, BankTransferInvoiceError: class extends Error {} },
+  }, { navigator: { clipboard: { writeText: async value => copied.push(value) } }, sessionStorage: { getItem: () => null } });
+  let tree = panel.render({ details, orderNumber: 'ORD-TEST-1', amount: 1, currency: 'GEL', email: 'guest@example.test' });
   assert(content(tree).includes('Synthetic A')); assert(content(tree).includes('Synthetic B'));
   for (const button of walk(tree).filter(node => node.type === 'button')) await button.props.onClick();
   assert.deepEqual(copied, ['1289.00 GEL', 'ORD-TEST-1', 'GE-TEST-A', 'GE-TEST-B']);
+  assert.deepEqual(invoiceDownloads, [['ORD-TEST-1', 'guest@example.test']], 'invoice download uses the order number and guest email');
   tree = panel.render({ details: null, orderNumber: 'ORD-TEST-1', amount: 1289, currency: 'GEL' });
   assert(content(tree).includes('ORD-TEST-1')); assert(!content(tree).includes('IBAN')); assert(!content(tree).includes('Synthetic A'));
   const complete = component('src/components/checkout/Step5Complete.tsx', {

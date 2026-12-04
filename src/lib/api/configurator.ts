@@ -2,8 +2,9 @@ import { apiRequest } from "./client";
 import { getStoredAuthTokens } from "@/lib/auth/tokens";
 import type { StorefrontCategoryFilter } from "./storefront";
 
-// Backend slot enum (system-unit only). Peripherals/OS are NOT supported by the
-// configurator backend yet — those slots stay on local data until backend adds them.
+// Backend slot enum. PC parts first, then the optional "set" accessories (F3,
+// 2026-12-04). Older backends serve only PC parts; the UI keeps its local
+// peripherals fallback until accessory slots appear in GET /slots.
 export type ConfiguratorSlot =
   | "cpu"
   | "motherboard"
@@ -16,7 +17,68 @@ export type ConfiguratorSlot =
   | "storageDrive"
   | "storageSsd"
   | "storageHdd"
-  | "caseFan";
+  | "caseFan"
+  | "monitor"
+  | "keyboard"
+  | "mouse"
+  | "headset"
+  | "speaker"
+  | "mousepad";
+
+// Optional set accessories: never recommended, never compatibility-checked.
+export const ACCESSORY_SLOTS: ReadonlySet<string> = new Set([
+  "monitor", "keyboard", "mouse", "headset", "speaker", "mousepad",
+]);
+
+export function isAccessorySlot(slot: string | null | undefined) {
+  return Boolean(slot && ACCESSORY_SLOTS.has(slot.toLowerCase()));
+}
+
+// Human-readable slot names keyed by lower-cased backend slot.
+const SLOT_LABELS: Record<string, [ka: string, en: string]> = {
+  cpu: ["პროცესორი", "Processor"],
+  motherboard: ["დედა დაფა", "Motherboard"],
+  ram: ["ოპერატიული მეხსიერება", "Memory"],
+  gpu: ["ვიდეობარათი", "Graphics card"],
+  psu: ["კვების ბლოკი", "Power supply"],
+  case: ["ქეისი", "Case"],
+  cpucooler: ["პროცესორის ქულერი", "CPU cooler"],
+  cpuaircooler: ["პროცესორის ქულერი", "CPU cooler"],
+  liquidcooler: ["თხევადი გაგრილება", "Liquid cooling"],
+  storagessd: ["SSD მეხსიერება", "SSD storage"],
+  storagehdd: ["მყარი დისკი", "Hard drive"],
+  storagedrive: ["საცავი", "Storage"],
+  casefan: ["ქეისის ქულერი", "Case fan"],
+  monitor: ["მონიტორი", "Monitor"],
+  keyboard: ["კლავიატურა", "Keyboard"],
+  mouse: ["მაუსი", "Mouse"],
+  headset: ["ყურსასმენი", "Headset"],
+  speaker: ["დინამიკი", "Speakers"],
+  mousepad: ["მაუსპადი", "Mouse pad"],
+};
+
+export function configuratorSlotLabel(slot: string, en: boolean) {
+  const label = SLOT_LABELS[slot.toLowerCase()];
+  return label ? label[en ? 1 : 0] : slot;
+}
+
+const PORT_LABELS: Record<string, [ka: string, en: string]> = {
+  m2Slots: ["M.2 სლოტი", "M.2 slots"],
+  sataPorts: ["SATA პორტი", "SATA ports"],
+  memorySlots: ["მეხსიერების სლოტი", "Memory slots"],
+  caseFanMounts: ["ფანის ადგილი", "Fan mounts"],
+};
+
+export function configuratorPortLabel(port: string, en: boolean) {
+  const label = PORT_LABELS[port];
+  return label ? label[en ? 1 : 0] : port;
+}
+
+/**
+ * Server-driven add button for a slot (F2). `addSame` means the list was
+ * narrowed to the already selected RAM kit (one memory model per build).
+ */
+export type ConfiguratorAddMode = "add" | "addSame" | "addAnother" | "replace" | "full";
 
 // Maps the frontend category keys (configuratorTypes) to backend slot values.
 // Keys with no backend slot (os + peripherals) are intentionally absent.
@@ -97,6 +159,9 @@ export type ConfiguratorProductsResponse = {
   ignoredSelectedIds?: number;
   selectionHints?: string[];
   ports?: ConfiguratorPortUsage[];
+  addMode?: ConfiguratorAddMode | null;
+  selectedInSlot?: number[];
+  hiddenBySameModel?: number;
 };
 
 export type ConfiguratorSlotDefinition = {

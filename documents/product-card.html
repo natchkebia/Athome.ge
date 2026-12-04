@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>პროდუქტის უჯრა</title>
+<style>
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    background: #eef6f8;
+    font-family: "Noto Sans Georgian", "BPG Arial", "Segoe UI", Arial, sans-serif;
+  }
+
+  /* ===== უჯრა ===== */
+  .pcard {
+    position: relative;
+    width: 330px;            /* თქვენი უჯრის ზომა — შეცვალეთ საჭიროებისამებრ */
+    height: 400px;
+    display: flex;
+    flex-direction: column;  /* ფოტო ზემოთ, ტექსტი ქვემოთ — ერთად ავსებს მთელ სიმაღლეს */
+    background: #fff;
+    border: 1.5px solid #2bc4cf;
+    border-radius: 26px;
+    overflow: hidden;
+    box-shadow: 0 10px 30px rgba(20, 150, 165, .14);
+    box-sizing: border-box;
+  }
+
+  /* ===== ფოტო: იკავებს ყველა თავისუფალ ადგილს ===== */
+  .pcard__media {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: linear-gradient(180deg, #f3fbfc 0%, #e4f6f8 100%);
+  }
+  .pcard__media img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;     /* ფოტო იზრდება ბოლომდე, მაგრამ არ იჭრება და არ იჭიმება */
+    display: block;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, .12));
+  }
+
+  /* ===== დახურვის ღილაკი ===== */
+  .pcard__close {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .92);
+    color: #4a5a63;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+    transition: background .15s, color .15s, transform .15s;
+  }
+  .pcard__close:hover { background: #2bc4cf; color: #fff; transform: rotate(90deg); }
+
+  /* ===== ტექსტის ნაწილი ===== */
+  .pcard__body {
+    flex: 0 0 auto;
+    padding: 14px 18px 16px;
+    border-top: 1px solid #d5f1f4;
+  }
+  .pcard__label {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e3f8fa;
+    color: #12a3b0;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: .2px;
+  }
+  .pcard__name {
+    margin: 8px 0 12px;
+    color: #1d2a32;
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: .3px;
+    /* გრძელი სახელი — მაქსიმუმ 2 ხაზი */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .pcard__footer {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed #cfeef2;
+  }
+  .pcard__meta {
+    color: #6b7a83;
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .pcard__meta b { color: #1d2a32; font-weight: 700; }
+  .pcard__price {
+    color: #12b3c0;
+    font-size: 28px;
+    font-weight: 800;
+    line-height: 1;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+  <div class="pcard">
+    <button class="pcard__close" aria-label="დახურვა">×</button>
+
+    <div class="pcard__media">
+      <!-- აქ ჩასვით პროდუქტის ნამდვილი ფოტო: <img src="..." alt="ASUS PRIME B760M-K"> -->
+      <img alt="ASUS PRIME B760M-K" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 200'><rect x='20' y='20' width='130' height='160' rx='8' fill='%232a2f36'/><rect x='34' y='36' width='46' height='46' rx='4' fill='%23aeb7bf'/><rect x='92' y='34' width='8' height='70' fill='%23d9dee3'/><rect x='104' y='34' width='8' height='70' fill='%23d9dee3'/><rect x='34' y='100' width='100' height='10' rx='2' fill='%2359636d'/><rect x='34' y='120' width='100' height='10' rx='2' fill='%2359636d'/><circle cx='120' cy='155' r='12' fill='%23c9d1d8'/><rect x='165' y='20' width='115' height='160' rx='8' fill='%23e9eef1'/><rect x='178' y='34' width='60' height='74' rx='4' fill='%232a2f36'/><rect x='178' y='122' width='89' height='9' rx='2' fill='%2312a3b0'/><rect x='178' y='140' width='60' height='7' rx='2' fill='%23b8c3ca'/><rect x='178' y='154' width='74' height='7' rx='2' fill='%23b8c3ca'/></svg>">
+    </div>
+
+    <div class="pcard__body">
+      <span class="pcard__label">არჩეული მოდელი 1</span>
+      <h3 class="pcard__name">ASUS PRIME B760M-K</h3>
+
+      <div class="pcard__footer">
+        <div class="pcard__meta">
+          არჩეულია <b>1</b> პროდუქტი<br>
+          სულ <b>1</b> ერთეული
+        </div>
+        <div class="pcard__price">359 ₾</div>
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

@@ -125,14 +125,15 @@
   gap: 24px;
 }
 
+// Fixed card box: three 314px columns fill the 990px builder; 400px is the design height.
 .categoryCard {
   position: relative;
   width: 314px;
-  height: 343px;
+  height: 400px;
   min-width: 314px;
-  min-height: 343px;
+  min-height: 400px;
   max-width: 314px;
-  max-height: 343px;
+  max-height: 400px;
   border-radius: 20px;
   background: rgba(255, 255, 255, 1);
   overflow: hidden;
@@ -143,6 +144,166 @@
     border-color: #27c2cf;
     box-shadow: 0 10px 24px rgba(32, 78, 81, 0.08);
   }
+}
+
+/* Selected part card — documents/product-card.html */
+.pcard {
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid #2bc4cf;
+  border-radius: 26px;
+  box-shadow: 0 10px 30px rgba(20, 150, 165, 0.14);
+  box-sizing: border-box;
+
+  &:hover {
+    border-color: #2bc4cf;
+    box-shadow: 0 12px 34px rgba(20, 150, 165, 0.2);
+  }
+}
+
+.pcardInner {
+  min-height: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  outline: none;
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 3px rgba(43, 196, 207, 0.45);
+    border-radius: 24px;
+  }
+}
+
+.pcardMedia {
+  min-height: 0;
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: linear-gradient(180deg, #f3fbfc 0%, #e4f6f8 100%);
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    // Catalog photos have white backgrounds: blend them into the gradient
+    // instead of showing a white box (a drop-shadow would outline that box).
+    mix-blend-mode: multiply;
+  }
+}
+
+.pcardClose {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #4a5a63;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    background: #2bc4cf;
+    color: #fff;
+    transform: rotate(90deg);
+    outline: none;
+  }
+}
+
+.pcardBody {
+  flex: 0 0 auto;
+  padding: 14px 18px 16px;
+  border-top: 1px solid #d5f1f4;
+  background: #fff;
+}
+
+.pcardLabel {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e3f8fa;
+  color: #12a3b0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.pcardName {
+  display: -webkit-box;
+  margin: 8px 0 12px;
+  overflow: hidden;
+  color: #1d2a32;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.3px;
+  text-align: left;
+  min-height: 2.5em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover,
+    &:focus-visible {
+      color: #12a3b0;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+}
+
+.pcardFooter {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed #cfeef2;
+}
+
+.pcardMeta {
+  color: #6b7a83;
+  font-size: 12.5px;
+  line-height: 1.5;
+  text-align: left;
+
+  b {
+    color: #1d2a32;
+    font-weight: 700;
+  }
+}
+
+.pcardPrice {
+  color: #12b3c0;
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+// Shown over the photo so it never changes the text block's height.
+.pcard .categoryIssue {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: 52px;
+  z-index: 1;
+  width: auto;
+  margin: 0;
 }
 
 .categoryCardDisabled {
@@ -195,7 +356,7 @@
 
 .cardBody {
   width: 314px;
-  height: 343px;
+  height: 400px;
   border: none;
   background: transparent;
   padding: 32px 24px 24px;
@@ -1129,6 +1290,10 @@
       cursor: wait;
       opacity: 0.65;
     }
+
+    & + button {
+      margin-top: 8px;
+    }
   }
 }
 
@@ -1401,7 +1566,7 @@
 
   .categoryCard,
   .cardBody {
-    height: clamp(280px, 38vw, 343px);
+    height: clamp(330px, 46vw, 400px);
     min-height: 0;
     max-height: none;
   }
@@ -1992,5 +2157,213 @@
     height: 100%;
     border-radius: inherit;
     background: #10b5c0;
+  }
+}
+
+/* ===== Mobile layout (≤720px): centered, never wider than the screen ===== */
+@media (max-width: 720px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .builder,
+  .summaryColumn {
+    min-width: 0;
+  }
+
+  .builder {
+    width: 100%;
+    border-radius: 18px;
+  }
+
+  .toolbar {
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .switchRow {
+    width: 100%;
+    gap: 10px;
+    font-size: 13px;
+
+    span {
+      flex: 1 1 0;
+      min-width: 0;
+      line-height: 1.3;
+    }
+
+    span:first-child {
+      text-align: right;
+    }
+
+    span:last-child {
+      text-align: left;
+    }
+  }
+
+  .switch {
+    flex: 0 0 auto;
+  }
+
+  .buildProgress {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .grid {
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: stretch;
+    gap: 14px;
+  }
+
+  .categoryCard,
+  .cardBody {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: clamp(230px, 56vw, 400px);
+    min-height: 0;
+    max-height: none;
+  }
+
+  .cardBody {
+    padding: 16px 12px;
+  }
+}
+
+/* ===== Phones (≤560px): compact two-column cards ===== */
+@media (max-width: 560px) {
+  .configuratorWrapper {
+    padding: 0 10px !important;
+  }
+
+  .builder {
+    padding: 12px;
+  }
+
+  .grid {
+    gap: 10px;
+  }
+
+  .categoryCard,
+  .cardBody {
+    height: 228px;
+  }
+
+  .categoryCard {
+    border-radius: 18px;
+  }
+
+  .cardBody {
+    padding: 14px 10px;
+
+    img {
+      width: 76px;
+      height: 76px;
+      margin-bottom: 14px;
+    }
+
+    h3 {
+      margin-bottom: 8px;
+      font-size: 13px;
+    }
+  }
+
+  .addText {
+    font-size: 12px;
+  }
+
+  .cardRestriction,
+  .categoryIssue {
+    font-size: 9.5px;
+    padding: 6px 8px;
+  }
+
+  .pcard {
+    border-radius: 18px;
+  }
+
+  .pcardMedia {
+    padding: 10px;
+  }
+
+  .pcardClose {
+    top: 8px;
+    right: 8px;
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
+  }
+
+  .pcardBody {
+    padding: 9px 10px 10px;
+  }
+
+  .pcardLabel {
+    padding: 2px 8px;
+    font-size: 9.5px;
+  }
+
+  .pcardName {
+    margin: 6px 0 8px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+
+  .pcardFooter {
+    align-items: center;
+    gap: 6px;
+    padding-top: 8px;
+  }
+
+  // The meta lines would wrap and squeeze the photo; price alone stays on phones.
+  .pcardMeta {
+    display: none;
+  }
+
+  .pcardFooter {
+    justify-content: flex-end;
+  }
+
+  .pcardPrice {
+    font-size: 18px;
+  }
+
+  .powerWidget {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+
+    > div:not(.powerLoad) {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+    }
+
+    strong {
+      font-size: 16px;
+      white-space: nowrap;
+    }
+  }
+
+  .compatBanner {
+    padding: 12px 14px;
+    font-size: 13px;
+  }
+
+  .pcard .categoryIssue {
+    top: 40px;
+    left: 8px;
+    right: 8px;
+  }
+}
+
+@media (max-width: 340px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

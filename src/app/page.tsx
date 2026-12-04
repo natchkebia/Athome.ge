@@ -78,6 +78,7 @@ export default async function Home() {
         <MobileQuickLinks />
         <Categories initialCategories={categoriesData} />
         <Discount initialProducts={dealsData} initialDailyOffers={homeData.dealsOfDay} />
+        <ConfiguratorBanner computerImage={gamingImage} />
         <ComputersSection initialProducts={computersData} />
         <ComputerPurposes categories={computerSubcategories} counts={purposeCounts} locale={locale} />
         <GamingSection placement="mobile" />
@@ -85,7 +86,6 @@ export default async function Home() {
         <PeripherySection initialProducts={peripheryData} fallbackProducts={peripheryFallbackData} />
         <TablesAndChairs initialProducts={tablesData} />
         <GamingSection placement="desktop" />
-        <ConfiguratorBanner computerImage={gamingImage} />
         <Service />
         <BrandSlider initialBrands={brandsData} />
       </main>

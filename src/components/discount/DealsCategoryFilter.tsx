@@ -33,6 +33,15 @@ export default function DealsCategoryFilter({ categories, selectedSlugs, loading
         </button>
       </div>
 
+      {/* Same as the other category filters: the deals list only shows in-stock products. */}
+      <div className={styles.stockOnly}>
+        <label className={`${styles.option} ${styles.optionFixed}`}>
+          <input type="checkbox" checked disabled readOnly />
+          <span className={styles.checkbox} aria-hidden="true"><svg viewBox="0 0 16 16"><path d="m3.5 8 3 3 6-6" /></svg></span>
+          <span className={styles.name}>{en ? "In stock only" : "მხოლოდ მარაგში არსებული"}</span>
+        </label>
+      </div>
+
       {loading ? (
         <div className={styles.skeleton} aria-label={en ? "Loading categories" : "კატეგორიები იტვირთება"}>
           {Array.from({ length: 7 }, (_, index) => <i key={index} />)}

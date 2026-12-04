@@ -5,6 +5,8 @@ export type PrebuiltPart = {
   slot: string;
   productId: number;
   productName: string;
+  /** Storefront product slug; null when the part has no public page. */
+  slug?: string | null;
   thumbnailUrl?: string | null;
   unitPrice: number;
   quantity: number;
@@ -30,6 +32,7 @@ export type PrebuiltOptionsResponse = {
   slot: string;
   currentProductId: number;
   currentName: string;
+  currentSlug?: string | null;
   currentUnitPrice: number;
   hiddenByCompatibility: number;
   options: PrebuiltOption[];
@@ -41,6 +44,7 @@ export type PrebuiltQuote = {
   productId: number;
   basePrice: number;
   price: number;
+  totalPrice?: number;
   priceDelta: number;
   buildableUnits: number;
   blockingIssues: ConfiguratorIssue[];

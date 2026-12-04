@@ -1,6 +1,6 @@
 import styles from "./Configurator.module.scss";
 import Link from "next/link";
-import ProductThumb from "./ProductThumb";
+import ProductThumb, { LOGO_FALLBACK } from "./ProductThumb";
 import {
   ConfiguratorCategory,
   SelectedConfiguratorProduct,
@@ -14,7 +14,7 @@ const EN_TITLES: Record<string, string> = {
   "პროცესორის ქულერი (ჰაერის)": "Air CPU cooler", "თხევადი გაგრილება": "Liquid cooling",
   "SSD მეხსიერება": "SSD storage", "ქეისის ქულერი": "Case fan", "სისტემის ლიცენზია": "System license",
   მონიტორი: "Monitor", ყურსასმენი: "Headset", კლავიატურა: "Keyboard", მაუსი: "Mouse",
-  მიკროფონი: "Microphone", დინამიკი: "Speakers",
+  მიკროფონი: "Microphone", დინამიკი: "Speakers", მაუსპადი: "Mouse pad",
 };
 
 type Props = {
@@ -51,27 +51,97 @@ export default function ConfiguratorCategoryCard({
   const firstSelectedProduct = selectedProducts[0];
   const hasSelectedProducts = selectedProducts.length > 0;
 
-  return (
-    <div className={`${styles.categoryCard} ${disabled ? styles.categoryCardDisabled : ""} ${compatibilityIssue ? styles.categoryCardConflict : ""}`}>
-      {hasSelectedProducts && (
+  if (firstSelectedProduct) {
+    // Selected state follows documents/product-card.html: photo fills the top,
+    // label + 2-line name + meta/price below. The card reopens the modal; × removes.
+    const photo = firstSelectedProduct.image && firstSelectedProduct.image !== LOGO_FALLBACK
+      ? firstSelectedProduct.image
+      : undefined;
+    const isSingle = selectedProducts.length === 1;
+    const label = isSingle
+      ? (en ? "Selected model 1" : "არჩეული მოდელი 1")
+      : (en ? `${selectedProducts.length} models selected` : `არჩეულია ${selectedProducts.length} მოდელი`);
+
+    return (
+      <div className={`${styles.categoryCard} ${styles.pcard} ${compatibilityIssue ? styles.categoryCardConflict : ""}`}>
         <button
           type="button"
-          className={styles.removeBtn}
-          onClick={(event) => {
-            event.stopPropagation();
-            onRemove();
-          }}
+          className={styles.pcardClose}
+          onClick={onRemove}
           aria-label={en ? "Remove product" : "პროდუქტის წაშლა"}
         >
           ×
         </button>
-      )}
 
+        <div
+          role="button"
+          tabIndex={0}
+          className={styles.pcardInner}
+          aria-label={en ? `${title}: change selection` : `${title}: არჩევანის შეცვლა`}
+          onClick={onClick}
+          onKeyDown={(event) => {
+            if (event.target !== event.currentTarget) return;
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onClick();
+            }
+          }}
+        >
+          <div className={styles.pcardMedia}>
+            <ProductThumb
+              key={firstSelectedProduct.id}
+              src={photo}
+              alt={firstSelectedProduct.title}
+              width={400}
+              fallbackSrc={category.icon}
+            />
+          </div>
+
+          <div className={styles.pcardBody}>
+            <span className={styles.pcardLabel} title={title}>{label}</span>
+            <h3 className={styles.pcardName} title={selectedProducts.map((product) => product.title).join(" · ")}>
+              {selectedProducts.map((product, index) => (
+                <span key={product.id}>
+                  {index > 0 && " · "}
+                  {product.slug ? (
+                    <Link
+                      href={`/products/search/${encodeURIComponent(product.slug)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {product.title}
+                    </Link>
+                  ) : product.title}
+                </span>
+              ))}
+            </h3>
+
+            {compatibilityIssue && (
+              <span className={styles.categoryIssue}>{compatibilityIssue}</span>
+            )}
+
+            <div className={styles.pcardFooter}>
+              <div className={styles.pcardMeta}>
+                {en ? <>Selected <b>{selectedProducts.length}</b> products</> : <>არჩეულია <b>{selectedProducts.length}</b> პროდუქტი</>}
+                <br />
+                {en ? <><b>{totalQuantity}</b> units total</> : <>სულ <b>{totalQuantity}</b> ერთეული</>}
+              </div>
+              <div className={styles.pcardPrice}>{totalPrice} ₾</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`${styles.categoryCard} ${disabled ? styles.categoryCardDisabled : ""} ${compatibilityIssue ? styles.categoryCardConflict : ""}`}>
       <div
         role="button"
         tabIndex={disabled ? -1 : 0}
         aria-disabled={disabled}
-        className={`${styles.cardBody} ${hasSelectedProducts ? styles.selectedCardBody : ""}`}
+        className={styles.cardBody}
         onClick={() => {
           if (!disabled) onClick();
         }}
@@ -83,59 +153,11 @@ export default function ConfiguratorCategoryCard({
           }
         }}
       >
-        {firstSelectedProduct ? (
-          <ProductThumb
-            key={firstSelectedProduct.id}
-            src={firstSelectedProduct.image}
-            alt={firstSelectedProduct.title}
-            width={100}
-          />
-        ) : (
-          <img src={category.icon} alt={title} width={300} height={300} />
-        )}
+        <img src={category.icon} alt={title} width={300} height={300} />
 
         <h3>{title}</h3>
 
-        {hasSelectedProducts ? (
-          <>
-            <div className={styles.selectedProductsViewport}>
-              {selectedProducts.map((product, index) => (
-                <span className={styles.selectedProductIdentity} key={product.id}>
-                  <small>
-                    {en ? `Selected model ${index + 1}` : `არჩეული მოდელი ${index + 1}`}
-                  </small>
-                  {product.slug ? (
-                    <Link
-                      href={`/products/search/${encodeURIComponent(product.slug)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={styles.selectedProductLink}
-                      title={product.title}
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      {product.title}
-                    </Link>
-                  ) : (
-                    <strong title={product.title}>{product.title}</strong>
-                  )}
-                </span>
-              ))}
-            </div>
-
-            <p className={styles.selectedTitle}>
-              {en ? `${selectedProducts.length} selected` : `არჩეულია ${selectedProducts.length} პროდუქტი`}
-              <br />
-              {en ? `${totalQuantity} units total` : `სულ ${totalQuantity} ერთეული`}
-            </p>
-
-            <span className={styles.price}>{totalPrice} ₾</span>
-            {category.acceptsMultiple && (
-              <span className={styles.addText}>{en ? "Add another" : "კიდევ ერთის დამატება"}</span>
-            )}
-          </>
-        ) : (
-          <span className={styles.addText}>{en ? "Add" : "დამატება"}</span>
-        )}
+        {!hasSelectedProducts && <span className={styles.addText}>{en ? "Add" : "დამატება"}</span>}
 
         {restrictionMessage && (
           <span className={styles.cardRestriction}>{restrictionMessage}</span>

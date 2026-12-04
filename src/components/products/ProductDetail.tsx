@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import DOMPurify from "isomorphic-dompurify";
 import styles from "./ProductDetail.module.scss";
+import pp from "./ProductPage.module.scss";
 import ProductGallery, { type ProductGalleryImage } from "./ProductGallery";
 // დროებით გამორთულია დამკვეთის მოთხოვნით.
 // დასაბრუნებლად გააქტიურდეს import და ქვემოთ არსებული ProductReviews ბლოკი.
@@ -139,13 +140,53 @@ function isBlankRichText(html?: string | null) {
   );
 }
 
+type PaymentMethod = PaymentHint["method"];
+
+const PAYMENT_METHOD_ORDER: PaymentMethod[] = ["card", "installment", "splitPayment"];
+const PAYMENT_METHOD_LABELS: Record<PaymentMethod, { ka: string; en: string }> = {
+  card: { ka: "ბარათით", en: "By card" },
+  installment: { ka: "განვადებით", en: "Installments" },
+  splitPayment: { ka: "ნაწილ-ნაწილ", en: "Split pay" },
+};
+
+const KEY_SPEC_LIMIT = 8;
+const KEY_SPEC_MAX_VALUE_LENGTH = 24;
+const YES_VALUES = new Set(["კი", "დიახ", "აქვს", "yes", "true", "+"]);
+const NO_VALUES = new Set(["არა", "არ აქვს", "no", "false", "-", "—"]);
+
+function specFlag(value: string): "yes" | "no" | null {
+  const normalized = value.trim().toLocaleLowerCase();
+  if (YES_VALUES.has(normalized)) return "yes";
+  if (NO_VALUES.has(normalized)) return "no";
+  return null;
+}
+
+function splitPrice(value: number) {
+  const [integer, decimals] = value.toFixed(2).split(".");
+  return { integer: integer.replace(/\B(?=(\d{3})+$)/g, " "), decimals };
+}
+
+// Prebuilt names come as "CPU / GPU / RAM / storage": the first two parts are the
+// headline, the rest the subtitle (as in the design). Other names stay whole.
+function splitTitle(name: string, prebuilt: boolean) {
+  const parts = name.split(" / ").map((part) => part.trim()).filter(Boolean);
+  if (!prebuilt || parts.length < 3) return { lines: [name], subtitle: "" };
+  return { lines: parts.slice(0, 2), subtitle: parts.slice(2).join(" / ") };
+}
+
+const Icon = ({ d, size = 18, children }: { d?: string; size?: number; children?: React.ReactNode }) => (
+  <svg className={pp.icon} width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+    {d ? <path d={d} /> : children}
+  </svg>
+);
+
 export interface ProductDetailProps {
   product: StorefrontProductDetail;
   routeCategory?: string;
   routeSlug?: string;
 }
 
-type ProductInfoTab = "additional" | "details" | "reviews";
+type ProductInfoTab = "details" | "reviews";
 
 export default function ProductDetail({
   product,
@@ -154,12 +195,13 @@ export default function ProductDetail({
 }: ProductDetailProps) {
   const en = useStorefrontLocale() === "en";
   const [activeInfoTab, setActiveInfoTab] =
-    useState<ProductInfoTab>("additional");
+    useState<ProductInfoTab>("details");
   const [showFullShortDescription, setShowFullShortDescription] = useState(false);
   const [configuredPrice, setConfiguredPrice] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
   const [quantityInput, setQuantityInput] = useState("1");
   const [quotedParts, setQuotedParts] = useState<PrebuiltPart[] | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("card");
   const [dealPricing, setDealPricing] = useState<{
     referencePrice: number;
     effectivePrice: number;
@@ -186,7 +228,7 @@ export default function ProductDetail({
     };
   }, []);
 
-  const { addToCart } = useCommerce();
+  const { addToCart, toggleWishlist, wishlistProductIds } = useCommerce();
   const { toggleCompare, compareIds, maxItems } = useCompare();
   const { showToast } = useToast();
   const router = useRouter();
@@ -225,12 +267,25 @@ export default function ProductDetail({
     .map((group) => ({
           name: group.name,
           fields: (group.fields ?? []).map((field) => ({
-            label: `${field.label}:`,
+            label: field.label,
             value: field.value || "-",
           })),
         }))
     .filter((group) => Boolean(group.name) && group.fields.length > 0);
   const specifications = specGroups.flatMap((group) => group.fields);
+  const keySpecs = specifications
+    .filter((spec) => !isModelSpec(spec.label) && spec.value !== "-" && spec.value.length <= KEY_SPEC_MAX_VALUE_LENGTH)
+    .slice(0, KEY_SPEC_LIMIT);
+  // Two balanced columns of spec groups, filled in backend order.
+  const specColumns = specGroups.reduce<{ groups: SpecGroup[]; rows: number }[]>(
+    (columns, group) => {
+      const target = columns[0].rows <= columns[1].rows ? columns[0] : columns[1];
+      target.groups.push(group);
+      target.rows += group.fields.length + 2;
+      return columns;
+    },
+    [{ groups: [], rows: 0 }, { groups: [], rows: 0 }],
+  ).filter((column) => column.groups.length > 0);
 
   const technicalOverviewHtml = isBlankRichText(product.technicalOverview)
     ? ""
@@ -356,7 +411,7 @@ export default function ProductDetail({
   useEffect(() => {
     setShowFullShortDescription(false);
     setIsShortDescriptionOverflowing(false);
-    setActiveInfoTab("additional");
+    setActiveInfoTab("details");
     setQuotedParts(null);
     setQuantity(1);
     setQuantityInput("1");
@@ -456,6 +511,26 @@ export default function ProductDetail({
     await addToCart(product.id, quantity);
   };
 
+  // "მახასიათებლები ↓" / "კომპლექტაცია ↓" — smooth scroll below the fixed header.
+  const handleJumpDown = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    if (!isAthomePrebuilt) setActiveInfoTab("details");
+    window.requestAnimationFrame(() => {
+      const target = isAthomePrebuilt
+        ? document.getElementById("build")
+        : document.getElementById("product-specs") ??
+          document.getElementById("product-full-specs") ??
+          document.getElementById("product-details");
+      if (!target) return;
+      const header = document.querySelector<HTMLElement>(".fixed-header");
+      const headerHeight = header && getComputedStyle(header).position === "fixed" ? header.offsetHeight : 0;
+      window.scrollTo({
+        top: target.getBoundingClientRect().top + window.scrollY - headerHeight - 16,
+        behavior: "smooth",
+      });
+    });
+  };
+
   // "შედარება" — შედარების სიაში ამატებს/ხსნის.
   const handleCompare = () => {
     const result = toggleCompare({
@@ -474,164 +549,187 @@ export default function ProductDetail({
     }
   };
 
+  const title = splitTitle(product.name, isAthomePrebuilt);
+  const displayPrice = configuredPrice ?? currentPrice;
+  const priceParts = splitPrice(displayPrice);
+  const isWishlisted = wishlistProductIds.has(product.id);
+  const purchaseLocked = !isAvailable || configuredPrice != null;
+  const paymentMethods = PAYMENT_METHOD_ORDER.filter((method) =>
+    PRODUCT_PAYMENT_OPTIONS.some((option) => option.method === method),
+  );
+  const paymentCards = PRODUCT_PAYMENT_OPTIONS.filter((option) => option.method === paymentMethod);
+  const typeCategory = product.subCategory ?? product.category;
+  const hasOverview = Boolean(product.descriptionHtml) || Boolean(technicalOverviewHtml) || keySpecs.length > 0 || boxContents.length > 0;
+  const detailsEmpty = !hasOverview && specGroups.length === 0;
+
   return (
     <div className={styles.mainContainer} data-product-detail="true">
-      <div
-        className={`${styles.container} ${
-          !isAthomePrebuilt ? styles.standardProductContainer : ""
-        }`}
-      >
-        <ProductGallery
-          images={galleryImages}
-          discountPercent={discountPercent}
-        />
+      <section className={pp.hero}>
+        <div className={pp.galleryColumn}>
+          <ProductGallery
+            images={galleryImages}
+            discountPercent={discountPercent}
+            badge={isAthomePrebuilt ? (en ? "Prebuilt PC" : "აწყობილი კომპიუტერი") : undefined}
+            wishlist={{ active: isWishlisted, onToggle: () => void toggleWishlist(product.id) }}
+          />
+        </div>
 
-        <div className={styles.textContainer}>
+        <div className={pp.info}>
           {product.activePromotion?.promotionName && (
-            <div className={styles.promotionBadge}>
-              {product.activePromotion.promotionName}
+            <span className={pp.promotionBadge}>{product.activePromotion.promotionName}</span>
+          )}
+          <p className={pp.eyebrow}>
+            <Link className={pp.eyebrowBrand} href={`/products/brand/${encodeURIComponent(product.brand.slug)}`}>
+              {product.brand.name}
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link href={`/products/${encodeURIComponent(typeCategory.slug)}`}>{typeCategory.name}</Link>
+          </p>
+          <h1 className={pp.title}>
+            {title.lines.map((line, index) => <span key={index}>{line}</span>)}
+            {title.subtitle && <span className={pp.titleSub}>{title.subtitle}</span>}
+          </h1>
+
+          {product.shortDescription && (
+            <div className={pp.lead}>
+              <div
+                ref={shortDescriptionRef}
+                className={`${pp.leadText} ${!showFullShortDescription ? pp.leadCollapsed : ""}`}
+                dangerouslySetInnerHTML={{ __html: sanitizeRichText(product.shortDescription) }}
+              />
+              {isShortDescriptionOverflowing && (
+                <button
+                  type="button"
+                  className={pp.leadToggle}
+                  aria-expanded={showFullShortDescription}
+                  onClick={() => setShowFullShortDescription((current) => !current)}
+                >
+                  {showFullShortDescription ? (en ? "Show less" : "ნაკლების ნახვა") : (en ? "Show more" : "მეტის ნახვა")}
+                </button>
+              )}
             </div>
           )}
-          <div>
-            <h2 className={styles.title}>{product.name}</h2>
-            {product.shortDescription && (
-              <div className={styles.shortDescriptionWrapper}>
-                <div
-                  ref={shortDescriptionRef}
-                  className={`${styles.shortDescription} ${styles.richText} ${
-                    !showFullShortDescription
-                      ? styles.shortDescriptionCollapsed
-                      : ""
-                  }`}
-                  dangerouslySetInnerHTML={{
-                    __html: sanitizeRichText(product.shortDescription),
-                  }}
-                />
-                {isShortDescriptionOverflowing && (
-                  <button
-                    type="button"
-                    className={styles.descriptionToggle}
-                    aria-expanded={showFullShortDescription}
-                    onClick={() =>
-                      setShowFullShortDescription((current) => !current)
-                    }
-                  >
-                    {showFullShortDescription ? (en ? "Show less" : "ნაკლების ნახვა") : (en ? "Show more" : "მეტის ნახვა")}
-                  </button>
+
+          <div className={pp.chips}>
+            <span className={pp.chip}><em>{en ? "Code" : "კოდი"}</em>{product.id}</span>
+            {product.sku && <span className={pp.chip} title={en ? "Manufacturer code" : "მწარმოებლის კოდი"}>{product.sku}</span>}
+            {product.model && (product.officialUrl ? (
+              <a className={pp.chip} href={product.officialUrl} target="_blank" rel="noopener noreferrer nofollow" title={en ? "Model — official page" : "მოდელი — ოფიციალური გვერდი"}>
+                {product.model} <span aria-hidden="true">↗</span>
+              </a>
+            ) : (
+              <span className={pp.chip} title={en ? "Model" : "მოდელი"}>{product.model}</span>
+            ))}
+            <a className={pp.jumpLink} href={isAthomePrebuilt ? "#build" : "#product-specs"} onClick={handleJumpDown}>
+              {isAthomePrebuilt ? (en ? "Configuration" : "კომპლექტაცია") : (en ? "Specifications" : "მახასიათებლები")}
+              <Icon size={16} d="M12 5v14M6 13l6 6 6-6" />
+            </a>
+          </div>
+
+          {!isAthomePrebuilt && (
+            <div className={pp.stockRow}>
+              <span className={`${pp.stockDot} ${!isAvailable ? pp.stockDotOut : ""}`} aria-hidden="true" />
+              <span>{isAvailable ? (en ? "In stock" : "მარაგშია") : (en ? "Out of stock" : "ამოწურულია")}</span>
+              <span aria-hidden="true">·</span>
+              <span>{en ? "Stock by location:" : "მარაგი ლოკაციების მიხედვით:"}</span>
+              <StockCheck stockLocations={product.stockLocations ?? []} />
+            </div>
+          )}
+
+          <div className={pp.buyCard}>
+            <div className={pp.priceRow}>
+              <div>
+                <p className={pp.priceLabel}>{en ? "Price" : "ფასი"}</p>
+                <p className={pp.price}>
+                  {priceParts.integer}<span>.{priceParts.decimals} ₾</span>
+                </p>
+                {oldPrice && configuredPrice == null && (
+                  <p className={pp.oldPriceRow}>
+                    <s>{splitPrice(oldPrice).integer}.{splitPrice(oldPrice).decimals} ₾</s>
+                    {discountPercent > 0 && <span className={pp.discountTag}>-{Math.abs(discountPercent)}%</span>}
+                  </p>
                 )}
               </div>
+              <div className={pp.qty} role="group" aria-label={en ? "Quantity" : "რაოდენობა"}>
+                <button type="button" onClick={() => updateQuantity(quantity - 1)} disabled={quantity <= 1 || !isAvailable} aria-label={en ? "Decrease quantity" : "რაოდენობის შემცირება"}>
+                  <Icon d="M5 12h14" />
+                </button>
+                <input type="text" inputMode="numeric" pattern="[0-9]*" value={quantityInput} onFocus={(event) => event.currentTarget.select()} onChange={(event) => handleQuantityInput(event.target.value)} onBlur={commitQuantityInput} onWheel={(event) => event.currentTarget.blur()} aria-label={en ? "Product quantity" : "პროდუქტის რაოდენობა"} />
+                <button type="button" onClick={() => updateQuantity(quantity + 1)} disabled={quantity >= maxQuantity || !isAvailable} aria-label={en ? "Increase quantity" : "რაოდენობის გაზრდა"}>
+                  <Icon d="M12 5v14M5 12h14" />
+                </button>
+              </div>
+            </div>
+            {quantity > 1 && (
+              <p className={pp.total} aria-live="polite">
+                {en ? "Total:" : "სულ:"} <span>{splitPrice(displayPrice * quantity).integer}.{splitPrice(displayPrice * quantity).decimals} ₾</span>
+              </p>
             )}
-            <div className={styles.meta}>
-              {!isAthomePrebuilt && (
-                <div className={styles.stockWrapper}>
-                  {en ? "Stock by location:" : "მარაგი ლოკაციების მიხედვით:"}{" "}
-                  <StockCheck stockLocations={product.stockLocations ?? []} />
-                </div>
-              )}
-              <p>
-                {en ? "Product code:" : "პროდუქტის კოდი:"} <span>{product.id}</span>
-              </p>
-              <p>
-                {en ? "Manufacturer code:" : "მწარმოებლის კოდი:"}<span> {product.sku}</span>
-              </p>
-              <p>
-                {en ? "Brand:" : "ბრენდი:"}{" "}
-                <Link href={`/products/brand/${encodeURIComponent(product.brand.slug)}`}>
-                  {product.brand.name}
-                </Link>
-              </p>
-              {product.model && (
-                <p>
-                  {en ? "Model:" : "მოდელი:"}{" "}
-                  {product.officialUrl ? (
-                    <a
-                      href={product.officialUrl}
-                      target="_blank"
-                      rel="noopener noreferrer nofollow"
-                    >
-                      {product.model} <span aria-hidden="true">↗</span>
-                    </a>
-                  ) : (
-                    <span>{product.model}</span>
-                  )}
-                </p>
-              )}
-              <p>
-                {en ? "Type:" : "ტიპი:"}{" "}
-                <Link
-                  href={`/products/${encodeURIComponent(
-                    product.subCategory?.slug || product.category.slug
-                  )}`}
-                >
-                  {product.subCategory?.name || product.category.name}
-                </Link>
-              </p>
+
+            <button type="button" className={pp.buyButton} onClick={handleBuyNow} disabled={purchaseLocked}>
+              {configuredPrice != null ? (en ? "Use the configured cart button below" : "გამოიყენეთ კონფიგურაციის ღილაკი ქვემოთ") : isAvailable ? (en ? "Buy now" : "ყიდვა") : (en ? "Out of stock" : "ამოწურულია")}
+              {!purchaseLocked && <Icon size={20} d="M5 12h14M13 6l6 6-6 6" />}
+            </button>
+            <div className={pp.secondaryRow}>
+              <button type="button" className={pp.outlineButton} onClick={handleAddToCart} disabled={purchaseLocked}>
+                <Icon><circle cx="8" cy="21" r="1" /><circle cx="19" cy="21" r="1" /><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12" /></Icon>
+                {configuredPrice != null ? (en ? "Configured below" : "კონფიგურაცია ქვემოთაა") : isAvailable ? (en ? "Add to cart" : "კალათაში დამატება") : (en ? "Out of stock" : "ამოწურულია")}
+              </button>
+              <button type="button" className={`${pp.outlineButton} ${pp.compareButton} ${isCompared ? pp.compareActive : ""}`} onClick={handleCompare} aria-pressed={isCompared}>
+                <Icon d="M8 3L4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" />
+                {isCompared ? (en ? "In comparison" : "შედარებაშია") : (en ? "Compare" : "შედარება")}
+              </button>
+            </div>
+
+            <div aria-hidden="true" className={pp.cardDivider} />
+            <div className={pp.payment}>
+              <p className={pp.paymentLabel} id="product-payment-label">{en ? "Payment method" : "გადახდის მეთოდი"}</p>
+              <div className={pp.payTabs} role="group" aria-labelledby="product-payment-label">
+                {paymentMethods.map((method) => (
+                  <button key={method} type="button" aria-pressed={paymentMethod === method} onClick={() => setPaymentMethod(method)}>
+                    {PAYMENT_METHOD_LABELS[method][en ? "en" : "ka"]}
+                  </button>
+                ))}
+              </div>
+              <div className={pp.paymentOptions}>
+                {paymentCards.map((option) => (
+                  <button
+                    key={`${option.method}-${option.bank}`}
+                    type="button"
+                    className={pp.paymentOption}
+                    aria-label={en ? option.labelEn : option.labelKa}
+                    disabled={purchaseLocked || (option.method === "splitPayment" && currentPrice * quantity < 50)}
+                    onClick={() => handlePaymentChoice(option)}
+                  >
+                    <span>{en ? option.labelEn : option.labelKa}</span>
+                    {option.extraIcons?.length ? (
+                      <span className={pp.paymentLogos}>
+                        <img src={option.icon} alt="" />
+                        {option.extraIcons.map((icon) => <img key={icon} src={icon} alt="" />)}
+                      </span>
+                    ) : (
+                      <img src={option.icon} alt="" />
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className={styles.priceWrapper}>
-            <div className={styles.prices}>
-              <div className={styles.priceContainer}>
-                <span className={styles.newPrice}>
-                  {(configuredPrice ?? currentPrice).toFixed(2)} ₾
-                </span>
-                {oldPrice && (
-                  <span className={styles.oldPrice}>
-                    {oldPrice.toFixed(2)} ₾
-                  </span>
-                )}
-              </div>
-              <div className={styles.purchaseTopActions}>
-                <label className={styles.quantityPicker}>
-                  <span>{en ? "Quantity" : "რაოდენობა"}</span>
-                  <span className={styles.quantityControl}>
-                    <button type="button" onClick={() => updateQuantity(quantity - 1)} disabled={quantity <= 1 || !isAvailable} aria-label={en ? "Decrease quantity" : "რაოდენობის შემცირება"}>−</button>
-                    <input type="text" inputMode="numeric" pattern="[0-9]*" value={quantityInput} onFocus={(event) => event.currentTarget.select()} onChange={(event) => handleQuantityInput(event.target.value)} onBlur={commitQuantityInput} onWheel={(event) => event.currentTarget.blur()} aria-label={en ? "Product quantity" : "პროდუქტის რაოდენობა"} />
-                    <button type="button" onClick={() => updateQuantity(quantity + 1)} disabled={quantity >= maxQuantity || !isAvailable} aria-label={en ? "Increase quantity" : "რაოდენობის გაზრდა"}>+</button>
-                  </span>
-                </label>
-                <button
-                  className={`${styles.buyNowButton} ${configuredPrice != null ? styles.buyNowButtonConfigured : ""}`}
-                  onClick={handleBuyNow}
-                  disabled={!isAvailable || configuredPrice != null}
-                >
-                  {configuredPrice != null ? (en ? "Use configured cart button" : "გამოიყენეთ კონფიგურაციის ღილაკი") : isAvailable ? (en ? "Buy now" : "ყიდვა") : (en ? "Out of stock" : "ამოწურულია")}
-                </button>
-              </div>
-            </div>
-
-            <div className={styles.actions}>
-              <button className={styles.buyBtn} onClick={handleAddToCart} disabled={!isAvailable || configuredPrice != null}>
-                <img src="/icons/Cart.svg" alt="Cart.svg" />
-                <span>{configuredPrice != null ? (en ? "Configured below" : "კონფიგურაცია ქვემოთაა") : isAvailable ? (en ? "Add to cart" : "დამატება") : (en ? "Out of stock" : "ამოწურულია")}</span>
-              </button>
-              <button
-                className={`${styles.cartBtn} ${
-                  isCompared ? styles.cartBtnActive : ""
-                }`}
-                onClick={handleCompare}
-                aria-pressed={isCompared}
-              >
-                <img src="/icons/Arrows.svg" alt="Arrows.svg" />
-                <span>{isCompared ? (en ? "In comparison" : "შედარებაშია") : (en ? "Compare" : "შედარება")}</span>
-              </button>
-            </div>
-
-            <div className={styles.paymentOptions} aria-label={en ? "Payment options" : "გადახდის ვარიანტები"}>
-              {PRODUCT_PAYMENT_OPTIONS.map(option => (
-                <button key={`${option.method}-${option.bank}`} type="button" className={styles.paymentOption}
-                  aria-label={en ? option.labelEn : option.labelKa}
-                  disabled={!isAvailable || configuredPrice != null || (option.method === "splitPayment" && currentPrice * quantity < 50)}
-                  onClick={() => handlePaymentChoice(option)}>
-                  <span>{en ? option.labelEn : option.labelKa}</span>
-                  <img src={option.icon} alt="" />
-                </button>
-              ))}
-            </div>
-
+          <div className={pp.serviceLinks}>
+            <Link href="/delivery-info">
+              <Icon size={20}><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></Icon>
+              <span>{en ? "Delivery" : "მიწოდება"}</span>
+              <Icon size={16} d="M9 18l6-6-6-6" />
+            </Link>
+            <Link href="/services">
+              <Icon size={20} d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+              <span>{en ? "Service" : "სერვისი"}</span>
+              <Icon size={16} d="M9 18l6-6-6-6" />
+            </Link>
           </div>
         </div>
-      </div>
+      </section>
 
       {isAthomePrebuilt && (
         <PrebuiltConfigurator
@@ -641,12 +739,11 @@ export default function ProductDetail({
         />
       )}
 
-      <section className={styles.productInfoTabs}>
-        <div className={styles.tabList} role="tablist" aria-label={en ? "Product information" : "პროდუქტის ინფორმაცია"}>
+      <section className={pp.details} id="product-details">
+        <div className={pp.tabs} role="tablist" aria-label={en ? "Product information" : "პროდუქტის ინფორმაცია"}>
           {([
-            ["additional", en ? "Additional information" : "დამატებითი ინფორმაცია"],
             ["details", en ? "Product details" : "პროდუქტის დეტალები"],
-            ["reviews", `${en ? "Reviews" : "მიმოხილვა"} (${product.ratingCount ?? 0})`],
+            ["reviews", en ? "Reviews" : "მიმოხილვა"],
           ] as const).map(([tab, label]) => (
             <button
               key={tab}
@@ -655,78 +752,112 @@ export default function ProductDetail({
               aria-selected={activeInfoTab === tab}
               aria-controls={`product-info-panel-${tab}`}
               id={`product-info-tab-${tab}`}
-              className={`${styles.tabButton} ${activeInfoTab === tab ? styles.activeTab : ""}`}
               onClick={() => setActiveInfoTab(tab)}
             >
               {label}
+              {tab === "reviews" && <span className={pp.tabCount}>{product.ratingCount ?? 0}</span>}
             </button>
           ))}
         </div>
 
-        <div
-          className={styles.tabPanel}
-          role="tabpanel"
-          id={`product-info-panel-${activeInfoTab}`}
-          aria-labelledby={`product-info-tab-${activeInfoTab}`}
-        >
-          {activeInfoTab === "additional" && specifications.length > 0 && (
-            <div className={styles.specsSection}>
-              <table>
-                <tbody>
-                  {specifications.map((spec, index) => (
-                    <tr key={`${spec.label}-${index}`}>
-                      <th>{spec.label}</th>
-                      <td>
-                        {product.officialUrl && isModelSpec(spec.label) ? (
-                          <a
-                            className={styles.officialModelLink}
-                            href={product.officialUrl}
-                            target="_blank"
-                            rel="noopener noreferrer nofollow"
-                          >
-                            {spec.value} <span aria-hidden="true">↗</span>
-                          </a>
-                        ) : (
-                          spec.value
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          {activeInfoTab === "additional" && specifications.length === 0 && (
-            <p className={styles.emptyTab}>{en ? "Additional information is not available." : "დამატებითი ინფორმაცია არ არის დამატებული."}</p>
+        <div role="tabpanel" id={`product-info-panel-${activeInfoTab}`} aria-labelledby={`product-info-tab-${activeInfoTab}`}>
+          {activeInfoTab === "details" && detailsEmpty && (
+            <p className={pp.emptyTab}>{en ? "Product details are not available." : "პროდუქტის დეტალები არ არის დამატებული."}</p>
           )}
 
-          {activeInfoTab === "details" && (
-            <div className={styles.detailsPanel}>
+          {activeInfoTab === "details" && (keySpecs.length > 0 || boxContents.length > 0) && (
+            <div className={pp.overview}>
+              <div className={pp.overviewMain}>
+                {keySpecs.length > 0 && (
+                  <div id="product-specs" className={pp.jumpTarget}>
+                    <h2 className={pp.subHeading}>{en ? "Key specifications" : "მთავარი მახასიათებლები"}</h2>
+                    <dl className={pp.keySpecs}>
+                      {keySpecs.map((spec, index) => (
+                        <div key={`${spec.label}-${index}`}>
+                          <dt>{spec.label}</dt>
+                          <dd>{spec.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                )}
+              </div>
+              {boxContents.length > 0 && (
+                <aside className={pp.boxCard}>
+                  <h2>
+                    <Icon size={22}><path d="M16.5 9.4l-9-5.19M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" /><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12" /></Icon>
+                    {en ? "What's in the box" : "შეფუთვის შემადგენლობა"}
+                  </h2>
+                  <ul>
+                    {boxContents.map((item, index) => (
+                      <li key={`bc-${index}`}><Icon d="M20 6L9 17l-5-5" /><span>{item}</span></li>
+                    ))}
+                  </ul>
+                </aside>
+              )}
+            </div>
+          )}
+
+          {activeInfoTab === "details" && specGroups.length > 0 && (
+            <div className={`${pp.fullSpecs} ${pp.jumpTarget}`} id="product-full-specs">
+              <h2>{en ? "Full specifications" : "სრული მახასიათებლები"}</h2>
+              <div className={pp.specColumns}>
+                {specColumns.map((column, columnIndex) => (
+                  <div key={columnIndex}>
+                    {column.groups.map((group, groupIndex) => (
+                      <div className={pp.specGroup} key={`${group.name}-${groupIndex}`}>
+                        <h3>{group.name}</h3>
+                        <dl>
+                          {group.fields.map((spec, index) => {
+                            const flag = specFlag(spec.value);
+                            return (
+                              <div key={`${spec.label}-${index}`}>
+                                <dt>{spec.label}</dt>
+                                <dd>
+                                  {product.officialUrl && isModelSpec(spec.label) ? (
+                                    <a href={product.officialUrl} target="_blank" rel="noopener noreferrer nofollow">
+                                      {spec.value} <span aria-hidden="true">↗</span>
+                                    </a>
+                                  ) : flag ? (
+                                    <span className={`${pp.specFlag} ${flag === "yes" ? pp.specFlagYes : ""}`}>
+                                      <Icon size={16} d={flag === "yes" ? "M20 6L9 17l-5-5" : "M5 12h14"} />
+                                      {spec.value === "-" || spec.value === "—" ? "" : spec.value}
+                                    </span>
+                                  ) : (
+                                    spec.value
+                                  )}
+                                </dd>
+                              </div>
+                            );
+                          })}
+                        </dl>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {activeInfoTab === "details" && (product.descriptionHtml || technicalOverviewHtml) && (
+            <div className={pp.texts}>
               {product.descriptionHtml && (
-                <div className={styles.richText} dangerouslySetInnerHTML={{ __html: sanitizeRichText(product.descriptionHtml) }} />
+                <div
+                  className={`${pp.description} ${product.descriptionHtml.replace(/<[^>]*>/g, "").length < 260 ? pp.descriptionLead : ""}`}
+                  dangerouslySetInnerHTML={{ __html: sanitizeRichText(product.descriptionHtml) }}
+                />
               )}
-              {(technicalOverviewHtml || boxContents.length > 0) && (
-                <div className={styles.infoBlocks}>
-                  {technicalOverviewHtml && (
-                    <div className={styles.infoCard}>
-                      <h4>{en ? "Technical overview" : "ტექნიკური მიმოხილვა"}</h4>
-                      <div
-                        className={styles.richText}
-                        dangerouslySetInnerHTML={{ __html: technicalOverviewHtml }}
-                      />
-                    </div>
-                  )}
-                  {boxContents.length > 0 && <div className={styles.infoCard}><h4>{en ? "What's in the box" : "შეფუთვის შემადგენლობა"}</h4><ul>{boxContents.map((item, i) => <li key={`bc-${i}`}>{item}</li>)}</ul></div>}
+              {technicalOverviewHtml && (
+                <div>
+                  <h2 className={pp.subHeading}>{en ? "Technical overview" : "ტექნიკური მიმოხილვა"}</h2>
+                  <div className={pp.description} dangerouslySetInnerHTML={{ __html: technicalOverviewHtml }} />
                 </div>
-              )}
-              {!product.descriptionHtml && !technicalOverviewHtml && boxContents.length === 0 && (
-                <p className={styles.emptyTab}>{en ? "Product details are not available." : "პროდუქტის დეტალები არ არის დამატებული."}</p>
               )}
             </div>
           )}
 
           {activeInfoTab === "reviews" && (
-            <p className={styles.emptyTab}>{en ? "There are no reviews yet." : "მიმოხილვები ჯერ არ არის."}</p>
+            <p className={pp.emptyTab}>{en ? "There are no reviews yet." : "მიმოხილვები ჯერ არ არის."}</p>
           )}
         </div>
       </section>

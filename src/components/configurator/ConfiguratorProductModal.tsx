@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import styles from "./Configurator.module.scss";
 import AtHomeLoader from "@/components/shared/AtHomeLoader";
@@ -11,8 +11,12 @@ import {
   SelectedConfiguratorProduct,
 } from "./configuratorTypes";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
-import type { ConfiguratorBrandFacet } from "@/lib/api/configurator";
-import type { ConfiguratorPortUsage } from "@/lib/api/configurator";
+import {
+  configuratorPortLabel,
+  type ConfiguratorAddMode,
+  type ConfiguratorBrandFacet,
+  type ConfiguratorPortUsage,
+} from "@/lib/api/configurator";
 import type { StorefrontCategoryFilter, StorefrontCategoryFilterSet } from "@/lib/api/storefront";
 import DynamicProductFilter, { type DynamicFilterValues } from "../products/DynamicProductFilter";
 
@@ -42,6 +46,12 @@ type Props = {
   onRetry?: () => void;
   acceptsMultiple?: boolean;
   ports?: ConfiguratorPortUsage[];
+  /** Server-driven add button (F2). Absent on older backends → local fallback. */
+  addMode?: ConfiguratorAddMode | null;
+  /** RAM: items hidden because another kit is already selected. */
+  hiddenBySameModel?: number;
+  /** Extra context above the list (e.g. the part being replaced). */
+  headerNote?: ReactNode;
 };
 
 export type ProductSelectionResult = {
@@ -100,6 +110,9 @@ export default function ConfiguratorProductModal({
   onRetry,
   acceptsMultiple = false,
   ports = [],
+  addMode = null,
+  hiddenBySameModel = 0,
+  headerNote,
 }: Props) {
   const en = useStorefrontLocale() === "en";
   const titleId = useId();
@@ -214,6 +227,39 @@ export default function ConfiguratorProductModal({
     }
   };
 
+  // Adding the same product again raises its quantity (one row per distinct product).
+  const handleAddSame = (product: ConfiguratorProduct) => {
+    const next = getQuantity(product) + 1;
+    if (product.stock > 0 && next > product.stock) {
+      setCompatibilityErrors((prev) => ({
+        ...prev,
+        [product.id]: en ? "No more units in stock." : "მარაგში მეტი ერთეული აღარ არის.",
+      }));
+      return;
+    }
+    handleQuantityChange(product, String(next));
+  };
+
+  const canAddMore = addMode === "addSame" || addMode === "addAnother";
+  const addMoreLabel = en ? "Add another" : "კიდევ ერთის დამატება";
+  const fullLabel = en ? "No free slot" : "ადგილი აღარ არის";
+
+  const newProductLabel = () => {
+    switch (addMode) {
+      case "add": return en ? "Add" : "დამატება";
+      case "addSame":
+      case "addAnother": return addMoreLabel;
+      case "replace": return en ? "Replace" : "შეცვლა";
+      case "full": return fullLabel;
+      default:
+        return acceptsMultiple
+          ? addMoreLabel
+          : selectedProducts.length > 0
+            ? en ? "Replace" : "შეცვლა"
+            : en ? "Add" : "დამატება";
+    }
+  };
+
   return (
     <div className={styles.modalOverlay}>
       <div
@@ -286,6 +332,14 @@ export default function ConfiguratorProductModal({
           </aside>
 
           <div className={styles.productList}>
+            {headerNote}
+            {hiddenBySameModel > 0 && (
+              <div className={styles.stockFilterNotice} role="status">
+                {en
+                  ? "Only the selected memory kit is shown — one memory model per computer"
+                  : "ნაჩვენებია მხოლოდ არჩეული ოპერატიული — ერთ კომპიუტერში ერთი მოდელი"}
+              </div>
+            )}
             {selectionHints.includes("no_cpu_in_selection") && (
               <div className={styles.stockFilterNotice} role="status">
                 {en
@@ -316,7 +370,7 @@ export default function ConfiguratorProductModal({
               <div className={styles.portUsageList}>
                 {ports.map((port) => (
                   <div key={port.port} className={styles.portUsageRow}>
-                    <span>{port.port}</span>
+                    <span>{configuratorPortLabel(port.port, en)}</span>
                     <strong>
                       {port.used}/{port.capacity == null ? (en ? "unknown" : "უცნობია") : port.capacity}
                     </strong>
@@ -444,21 +498,27 @@ export default function ConfiguratorProductModal({
 
                       </div>
 
+                      {isSelected && (canAddMore || addMode === "full") && (
+                        <button
+                          type="button"
+                          disabled={addMode === "full" || isChecking}
+                          onClick={() => handleAddSame(product)}
+                        >
+                          {addMode === "full" ? fullLabel : addMoreLabel}
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         className={isSelected ? styles.removeProductBtn : ""}
-                        disabled={isChecking || (!isSelected && product.stock <= 0)}
+                        disabled={isChecking || (!isSelected && (product.stock <= 0 || addMode === "full"))}
                         onClick={() => handleSelect(product, quantity)}
                       >
                         {isChecking
                           ? en ? "Checking..." : "მოწმდება..."
                           : isSelected
                             ? en ? "Remove" : "წაშლა"
-                            : acceptsMultiple
-                              ? en ? "Add another" : "კიდევ ერთის დამატება"
-                              : selectedProducts.length > 0
-                                ? en ? "Replace" : "შეცვლა"
-                                : en ? "Add" : "დამატება"}
+                            : newProductLabel()}
                       </button>
                     </div>
                   </div>

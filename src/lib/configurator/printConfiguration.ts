@@ -25,6 +25,12 @@ const CATEGORY_NAMES: Partial<Record<ConfiguratorCategoryKey, { ka: string; en: 
   mouse: { ka: "მაუსი", en: "Mouse" },
   microphone: { ka: "მიკროფონი", en: "Microphone" },
   speaker: { ka: "დინამიკები", en: "Speakers" },
+  "backend:monitor": { ka: "მონიტორი", en: "Monitor" },
+  "backend:keyboard": { ka: "კლავიატურა", en: "Keyboard" },
+  "backend:mouse": { ka: "მაუსი", en: "Mouse" },
+  "backend:headset": { ka: "ყურსასმენი", en: "Headset" },
+  "backend:speaker": { ka: "დინამიკები", en: "Speakers" },
+  "backend:mousepad": { ka: "მაუსპადი", en: "Mouse pad" },
 };
 
 const PAGE_WIDTH = 595.28;

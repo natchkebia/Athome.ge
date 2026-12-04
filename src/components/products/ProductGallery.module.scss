@@ -1,152 +1,188 @@
+// Product page redesign — gallery (documents/at home — პროდუქტის გვერდის რედიზაინი.html).
+
 .gallery {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+}
+
+.stage {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: clamp(360px, 46vw, 560px);
+  max-height: 760px;
+  border-radius: 24px;
+  overflow: hidden;
+  background-color: #f6f8fb;
+  background-image: radial-gradient(#d3dbe2 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: min(100%, 672px);
-  min-width: 0;
-  flex: 0 0 min(48%, 672px);
-
-  @media (max-width: 1200px) {
-    width: 100%;
-    flex-basis: auto;
-  }
-}
-
-.mainImageWrapper {
-  width: 100%;
-  height: 100%;
-  min-height: 608px;
-  border-radius: 14px;
-  background-color: rgba(246, 248, 251, 1);
-  position: relative;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  overflow: hidden;
-  box-sizing: border-box;
+  padding: 72px 24px 80px;
 
-  @media (max-width: 1200px) {
-    width: 100%;
-  }
-
-  @media (max-width: 768px) {
-    height: auto;
-    min-height: 420px;
-    padding: 24px 12px 130px;
-  }
-
-  @media (max-width: 480px) {
-    min-height: 360px;
-    padding-bottom: 112px;
-  }
-}
-
-.discountBadge {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  z-index: 2;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: #d62f55;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 590;
-  line-height: 1;
-  white-space: nowrap;
-
-  @media (max-width: 480px) {
-    top: 12px;
-    left: 12px;
-    width: 40px;
-    height: 40px;
-    font-size: 12px;
+  @media (max-width: 560px) {
+    min-height: 340px;
+    border-radius: 20px;
+    padding: 64px 16px 72px;
   }
 }
 
 .mainImage {
-  width: min(380px, 72%);
-  height: min(380px, 72%);
+  display: block;
+  width: min(74%, 480px);
+  height: auto;
+  max-height: 440px;
   object-fit: contain;
-  margin-top: -18%;
   mix-blend-mode: multiply;
   cursor: zoom-in;
-  transition: transform 0.35s ease;
-  transform-origin: center;
+  border-radius: 8px;
 
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      transform: scale(1.65);
-    }
+  &:focus-visible {
+    outline: 2px solid #0e1b1f;
+    outline-offset: 4px;
   }
 
-  @media (max-width: 768px) {
-    width: min(72vw, 280px);
-    height: min(72vw, 280px);
-    margin-top: 0;
-  }
-
-  @media (max-width: 480px) {
-    width: min(68vw, 240px);
-    height: min(68vw, 240px);
+  @media (max-width: 560px) {
+    width: min(82%, 320px);
+    max-height: 280px;
   }
 }
 
-.arrowBtn {
+.floorShadow {
+  width: min(52%, 340px);
+  height: 24px;
+  margin-top: -14px;
+  background: radial-gradient(ellipse at center, rgba(14, 27, 31, 0.2), rgba(14, 27, 31, 0) 70%);
+  pointer-events: none;
+}
+
+.badges {
   position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  background: rgba(255, 255, 255, 1);
-  border: none;
-  border-radius: 50%;
-  width: 40px;
-  height: 40px;
+  left: 20px;
+  top: 20px;
+  right: 80px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  @media (max-width: 560px) {
+    left: 14px;
+    top: 14px;
+    right: 66px;
+  }
+}
+
+.badge {
+  height: 32px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid #e3e8ec;
+  color: #0e1b1f;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.discountBadge {
+  border-color: #f90447;
+  background: #f90447;
+  color: #fff;
+  font-weight: 700;
+}
+
+.roundButton {
+  width: 44px;
+  height: 44px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid #e3e8ec;
+  border-radius: 50%;
+  background: #fff;
+  color: #0e1b1f;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0px 0px 16px 2px rgba(32, 78, 81, 0.07);
-  margin-top: -50px;
+  transition: border-color 0.15s ease, background 0.15s ease;
 
-  @media (max-width: 768px) {
-    margin-top: -42px;
-  }
-
-  @media (max-width: 480px) {
-    width: 36px;
-    height: 36px;
+  svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   &:hover {
-    background: rgba(16, 181, 192, 0.1);
+    border-color: #0e1b1f;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0e1b1f;
+    outline-offset: 2px;
   }
 }
 
-.left {
-  left: 16px;
+.wishlistButton {
+  position: absolute;
+  right: 20px;
+  top: 20px;
+
+  &[aria-pressed="true"] {
+    border-color: #f90447;
+    color: #f90447;
+
+    svg {
+      fill: currentColor;
+    }
+  }
+
+  @media (max-width: 560px) {
+    right: 14px;
+    top: 14px;
+  }
 }
 
-.right {
-  right: 16px;
+.arrows {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  display: flex;
+  gap: 8px;
+
+  @media (max-width: 560px) {
+    right: 14px;
+    bottom: 14px;
+  }
+}
+
+.counter {
+  position: absolute;
+  left: 20px;
+  bottom: 30px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 12px;
+  color: #5e6d73;
+
+  @media (max-width: 560px) {
+    left: 16px;
+    bottom: 26px;
+  }
 }
 
 .thumbnails {
-  position: absolute;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
+  position: relative; // thumbnail offsetLeft is measured against the strip
   display: flex;
   gap: 12px;
-  justify-content: flex-start;
-  width: calc(100% - 32px);
-  max-width: none;
   overflow-x: auto;
-  padding: 0 2px 4px;
+  padding: 2px;
   scroll-behavior: smooth;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
@@ -155,59 +191,55 @@
     display: none;
   }
 
-  @media (max-width: 768px) {
-    width: calc(100% - 24px);
-    padding-bottom: 2px;
+  @media (max-width: 560px) {
+    gap: 8px;
   }
 }
 
 .thumbBox {
-  width: auto;
-  min-width: 112px;
-  height: 150px;
-  background: rgba(255, 255, 255, 1);
-  border: 1px solid rgba(236, 242, 246, 1);
-  border-radius: 10px;
+  flex: none;
+  width: 76px;
+  height: 76px;
+  padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid #d5dce2;
+  border-radius: 16px;
+  background: #fff;
+  overflow: hidden;
   cursor: pointer;
-  transition: all 0.2s ease;
-  flex: 1 0 112px;
-  scroll-snap-align: center;
-
-  @media (max-width: 768px) {
-    height: 100px;
-  }
-
-  @media (max-width: 480px) {
-    min-width: 92px;
-    height: 84px;
-    flex-basis: 92px;
-  }
+  scroll-snap-align: start;
+  transition: border-color 0.15s ease;
 
   img {
-    width: 100px;
-    height: 100px;
+    width: 60px;
+    height: 60px;
     object-fit: contain;
     mix-blend-mode: multiply;
-
-    @media (max-width: 768px) {
-      width: 74px;
-      height: 74px;
-    }
-
-    @media (max-width: 480px) {
-      width: 62px;
-      height: 62px;
-    }
   }
 
   &:hover {
-    border-color: rgb(17, 181, 192);
+    border-color: #0e1b1f;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #0e1b1f;
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 560px) {
+    width: 64px;
+    height: 64px;
+    border-radius: 14px;
+
+    img {
+      width: 50px;
+      height: 50px;
+    }
   }
 }
 
 .active {
-  border-color: rgb(17, 181, 192);
+  border: 2px solid #0e1b1f;
 }
