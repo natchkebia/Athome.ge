@@ -1,0 +1,32 @@
+@use "@/styles/colors" as *;
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 4px 0 8px;
+  width: 100%;
+}
+
+.choice .option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+
+  // Specific enough to beat form-level `input { height; padding }` rules of the host forms.
+  input[type="radio"] {
+    flex: 0 0 auto;
+    width: 16px;
+    min-width: 16px;
+    height: 16px;
+    min-height: 16px;
+    padding: 0;
+    border: 0;
+    margin: 0;
+    accent-color: $blue-normal;
+    cursor: pointer;
+  }
+}

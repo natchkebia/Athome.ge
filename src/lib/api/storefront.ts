@@ -73,6 +73,8 @@ export type StorefrontCategory = {
   id?: number;
   name: string;
   slug: string;
+  /** #25: WhatsApp number of this category (null → general number). */
+  whatsAppNumber?: string | null;
   description?: string;
   iconUrl?: string;
   imageUrl?: string;
@@ -81,12 +83,14 @@ export type StorefrontCategory = {
   subCategories: {
     name: string;
     slug: string;
+    whatsAppNumber?: string | null;
     iconUrl?: string;
     imageUrl?: string;
     productCount: number;
     miniCategories: {
       name: string;
       slug: string;
+      whatsAppNumber?: string | null;
       iconUrl?: string;
       imageUrl?: string;
     }[];
@@ -213,6 +217,8 @@ export type StorefrontProductDetail = Omit<
   supplierQuantity: number;
   totalEffectiveQuantity: number;
   stockLocations: StorefrontStockLocation[];
+  /** #25: WhatsApp number of the product's category (null → general number). */
+  whatsAppNumber?: string | null;
   relatedProducts: StorefrontProduct[];
   alternativeProducts: StorefrontProduct[];
   accessoryProducts: StorefrontProduct[];

@@ -179,7 +179,7 @@ export default function OrderDetail({ orderId, onBack }: Props) {
         <span>{payment?.state === "awaitingBankTransfer" ? "ელოდება გადარიცხვას" : orderStatusLabel(order.status)}</span>
       </div>
 
-      {payment?.state === "awaitingBankTransfer" && <BankTransferInstructions details={payment.bankTransfer} orderNumber={payment.orderNumber} amount={payment.totalAmount} currency={payment.currency} />}
+      {payment?.state === "awaitingBankTransfer" && <BankTransferInstructions details={payment.bankTransfer} orderNumber={payment.orderNumber} amount={payment.totalAmount} currency={payment.currency} status={payment} onStatusChange={setPayment} />}
       {order.orderNumber && (
         <MessengerContactLink
           className={styles.orderMessenger}

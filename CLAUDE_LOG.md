@@ -5,6 +5,61 @@
 
 ---
 
+## 2026-12-08 (25) — სტუმრის კალათა: ქეისის შეცვლისას ახალი ქეისის სურათი
+
+- სპეკის დამატება (`2026-12-08-STOREFRONT-guest-cart-configured-image.md`, ბოლო სექცია): quote-ის `imageUrl` ქეისის შეცვლისას ახალი ქეისის სურათია → სტუმრის ხაზის `imageUrl` ყოველი quote-ის შემდეგ quote-იდან ახლდება.
+- `replaceCartConfiguration(productId, swaps, { price, parts, name?, imageUrl?, slug? })` — `PrebuiltConfigurator` ორივე გამოძახებაში (ნაწილის შეცვლა / დამატება, `editingCart`) quote-ის `name/imageUrl/slug`-ს გადასცემს; `guestStore.replaceGuestCartConfiguration` NEW `info` არგუმენტით წერს ხაზზე, product-info cache-იც ახლდება.
+- NEW `CommerceContext.syncConfiguredLineInfo(productId, info)` (მხოლოდ სტუმარი, მხოლოდ ცვლილებისას): prebuilt გვერდზე კალათის შენახული კონფიგურაციის აღდგენის quote-ის შემდეგ ხაზის სურათს/სახელს/slug-ს ასწორებს (ძველი, ქეისამდელი სურათით შენახული ხაზები).
+- `fillConfiguredGuestLines` (სურათის გარეშე ძველი ხაზები): swaps-იან ხაზზე ახლა quote-ს ითხოვს (ქეისის სურათისთვის), fallback `GET prebuilt/{id}`.
+- PDP-ზე შეუნახავი ცვლილებების quote კალათის ხაზს არ ეხება. შესული მომხმარებელი უცვლელია (სურათს ბექი აბრუნებს).
+- შემოწმდა: tsc ✔, eslint 0 error, test-site-issues, test:security, test:storefront-contracts, test:daily-deals ✔, build ✔. ბრაუზერში და live ბექზე არ შემოწმებულა. commit არ გაკეთებულა.
+
+## 2026-12-08 (24) — სტუმრის კალათა: შეცვლილი კონფიგურაციის სურათი და სახელი
+
+- სპეკი `2026-12-08-STOREFRONT-guest-cart-configured-image.md` (ასლი რეპოშია). სტუმრის კალათაში შეცვლილ კომპიუტერს/სეტს სურათი არ ჰქონდა, სახელად კი ნაწილების ჩამონათვალი ეწერა.
+- `lib/api/prebuilt.ts`: `PrebuiltConfiguration` += `slug`, `imageUrl`; `PrebuiltQuote` += `name`, `slug`, `imageUrl` (ძველ ბექზე არ მოდის → optional).
+- `PrebuiltConfigurator.addConfigured`: `cacheProductInfo` ახლა `productName = quote.name || base.name` (აღარ აერთებს ნაწილებს), `imageUrl`/`slug` quote-იდან, fallback GET prebuilt-ზე. სურათი შენახული გზაა — კალათა მას ისევე ხსნის, როგორც სხვა ხაზებს.
+- ძველი ხაზები: `CommerceContext` → NEW `fillConfiguredGuestLines()` (`isConfigured && !imageUrl` → თითო ხაზზე ერთხელ `GET /storefront/prebuilt/{id}`, შედეგი იწერება localStorage-ში NEW `patchGuestCartItemInfo()`-ით და product-info cache-ში). მუშაობს მხოლოდ სტუმრის გზაზე (`loadGuestCart()` — refreshCommerce/refreshCart). ბექი `imageUrl`-ს თუ არ აბრუნებს, ხაზი არ იცვლება და შემდეგ ჩატვირთვაზე ისევ სცდის.
+- შესული მომხმარებლის კალათა უცვლელია.
+- შემოწმდა: tsc ✔, eslint 0 error, test:security ✔, test:storefront-contracts ✔, test-site-issues ✔, build ✔. ბრაუზერში და live ბექზე არ შემოწმებულა (live-ზე `imageUrl` prebuilt-ის პასუხში ჯერ უნდა გადამოწმდეს). არ არის დაკომიტებული.
+
+## 2026-12-08 (23) — უცხოელის საიდენტიფიკაციო ნომერი: სივრცე, ტირე, სიმბოლოები
+
+- სპეკი `2026-12-08-STOREFRONT-foreign-id-symbols.md`. `lib/personalId.ts`: უცხოელზე `FOREIGN_PERSONAL_ID = /^[ -~]{4,30}$/` (ბეჭდვადი ASCII) + მინიმუმ 2 ასო/ციფრი; input `pattern="[ -~]{4,30}"`, `maxLength=30`, `autoCapitalize="characters"`. ქართველი უცვლელია (11 ციფრი).
+- `sanitizePersonalId` უცხოელზე აღარ შლის ნიშნებს (ქართული/კირილიცა ასოები ველში რჩება → ჩანს ვალიდაციის შეტყობინება, ჩუმად აღარ იშლება). ახალი `normalizePersonalId` (trim, სივრცეები ერთად, დიდი ასოები — ისე, როგორც ბექი ინახავს) — გამოიყენება რეგისტრაციის, პროფილის და checkout-ის Step1-ის submit-ზე.
+- `personalIdPlaceholder`: „პასპორტის ან ID-ის ნომერი (4–30 სიმბოლო)“ / „Passport or ID number (4–30 characters)“ — რეგისტრაცია (+„არასავალდებულო“), პროფილი, checkout. შეცდომის ტექსტი = ბექის `message`-ის ტექსტი; `details.expected` `4_30_latin_text` (ძველი `4_30_alnum`-იც იკითხება).
+- შემოწმდა: `test-site-issues` (AB-123 456, X/12.3#A გადის; აბ123456, `-/.#` უარყოფილია; normalize), tsc, eslint (0 error), test:security, test:storefront-contracts, build ✔. ბრაუზერში არ შემოწმებულა; live ბექზე შეკვეთა არ შექმნილა. ლოკალური build deploy-ს არ ადასტურებს.
+
+## 2026-12-08 (22) — 12-08 სპეკის განახლება: ბექის ზუსტი სახელები
+
+- სპეკს დაემატა „✅ ბექენდი გაკეთებულია“ + პასუხები. live API-ზე ჯერ კიდევ არ არის (whatsapp-number, subcategories/{slug} → 404; `addableSlots`, `whatsAppNumber` არ მოდის).
+- **#1** `citizenship` ახლა ISO კოდია: `GE` (ნაგულისხმევი) ან ქვეყანა. უცხოელს უჩნდება ქვეყნის select (`countryOptions` — Intl.DisplayNames, `FOREIGN_COUNTRY_CODES`), სავალდებულო. `parseCitizenship`/`citizenshipCode` (ძველ "georgian"/"foreign"-საც კითხულობს). 409-ზე ჩანს ბექის `message`.
+- **#2** `not_available_same_day` = ნივთი ფილიალში არ არის (იგივე ტექსტი, რაც `supplier_stock_only`); `expressReason` alias-ადაც იკითხება. **#28** `estimatedDelivery` = ტექსტი (null → არაფერი).
+- **#3** search → `{found, lat, lng}` (`found:false` → „შეიყვანეთ ხელით“), reverse `postcode` ავსებს ცარიელ ინდექსს, 400 `OUTSIDE_GEORGIA` → ცალკე ტექსტი.
+- **#23** ცალკე `additions` მოიხსნა ყველგან: დამატება = `swaps: [{componentProductId, add: true, quantity 1–8}]` (quote, profile cart, guest store, checkout, cart quote). ვარიანტები `options?add=true`. ღილაკები `addableSlots`-იდან (+ `parts[].canAdd`), სლოტის შედარება case-insensitive. კალათიდან აღდგენისას add-swap-ები ჩანაცვლებად აღარ ითვლება.
+- **#24** `configuredParts[].imageUrl` (thumbnailUrl fallback). **#16** კალათა `items[].stockLocations` ბექიდან (PDP fetch — მხოლოდ fallback), `label`-იც იკითხება. **#19** wishlist: `unitPrice` → ფასი, `compareAtPrice` → გადახაზული.
+- **#25** ახალი proxy: `whatsapp-number`, `subcategories/[slug]`, `minicategories/[slug]` (route-ები 34→37). `WhatsAppContactLink` ახლა client-ია: ნომერი = პროდუქტი/კატეგორია → საერთო (`lib/api/whatsapp.ts`, ერთხელ) → ძველი fallback მხოლოდ ორივე null-ზე.
+- **ღია (დადასტურებულია მომხმარებლის მიერ 2026-12-08):** WhatsApp ღილაკი არ იმალება; `whatsAppNumber: null` → `lib/whatsapp.ts`-ის `FALLBACK_WHATSAPP_NUMBER`. როცა ადმინში `defaultWhatsAppNumber` ჩაიწერება (ბექი null-ს აღარ დააბრუნებს), fallback ამოიღე.
+- ტესტები: test-checkout-conflicts-ს დაემატა `lib/personalId` mock; test-site-issues — ახალი შემოწმებები. tsc ✔, eslint 0 error, ყველა test:* ✔, build ✔. ბრაუზერში არ შემოწმებულა; არ არის დაკომიტებული.
+
+---
+
+## 2026-12-08 (21) — „განსახორციელებელი საკითხები“: სტორფრონტის ნაწილი
+
+- სპეკი: `2026-12-08-STOREFRONT-site-and-admin-requests.md`. live API-ზე (12-08) ახალი ველები/ენდპოინტები ჯერ არ არის (geo/* → 404, `canAdd`/`whatsAppNumber`/`estimatedDelivery`/`citizenship` არ მოდის, slots ძველი რიგით) — ყველაფერი fallback-ით დაიწერა, ძველ ბექზე ქცევა უცვლელია.
+- **#1** `lib/personalId.ts` + `components/shared/CitizenshipChoice` — რეგისტრაცია (არასავალდებულო), პროფილი (`citizenship`+`personalNumber` ერთად), checkout (`citizenship` payload-ში, physical). 409 `INVALID_PERSONAL_NUMBER` → `details.expected`-ის ტექსტი.
+- **#2/#16/#28** `lib/storefront/deliveryTexts.ts`: იმავე დღის/გატანის ტექსტები, `expressUnavailableReason` (`supplier_stock_only`, `after_cutoff` …), `estimatedDelivery` (string/number/{minDays,maxDays} — ფორმა ბექის დოკში არ ჩანდა). Step3Method, delivery-info, ფუტერი (თბილისი 2 / რეგიონები 3–5 დღე). PDP + კალათა: „გატანა დღესვე — {ფილიალი}“ / „მომდევნო დღეს“ `stockLocations`-იდან (კალათაში — hydration-ის დროს უკვე წამოღებული პროდუქტიდან).
+- **#3** Nominatim ბრაუზერიდან ამოღებულია → ახალი proxy `api/storefront/geo/{reverse,search}`; search blur-ზე ან 800ms debounce, შეცდომა ჩანს („შეიყვანეთ ხელით“). Tile: `https://tile.openstreetmap.org` (`{s}` ქვედომენების გარეშე), `referrerPolicy`, OSM attribution. `next.config` Referrer-Policy უკვე `strict-origin-when-cross-origin` იყო.
+- **#4** `BankTransferReceipt` (BankTransferInstructions-ში — შედეგის გვერდი, პროფილის შეკვეთა, Step5): ატვირთვა/შეცვლა, ≤10MB jpg/png/webp/pdf, ათვლა `bankTransferReceiptDeadline`-ით, სტატუსები uploaded/verified/rejected, cancelled → „ვადა ამოიწურა“. ბლოკი ჩანს მხოლოდ თუ payment-status-ში ველები არსებობს. ახალი proxy `orders/[orderNumber]/bank-transfer-receipt` (multipart pass-through, 413 ლიმიტი).
+- **#19** `profileCommerce.ts` normalize: კალათა/wishlist `oldPrice` = მხოლოდ `compareAtPrice` (> ფასი); search card-იც იგივე წესით. ⚠️ wishlist-ზე გადახაზული ფასი გაქრება, თუ ბექი wishlist-ში `compareAtPrice`-ს არ აბრუნებს.
+- **#23** PrebuiltConfigurator: „+ დამატება“ `canAdd`-იან სლოტებზე (`parts[].canAdd` ან `slots[].canAdd` — ფორმა ვარაუდია), ცარიელი სლოტის რიგი, quote body `{swaps, additions}` (additions-ის გარეშე ძველი მასივი), blocking → დამატება არ ინახება; additions გადის კალათაში (profile `AddToCartRequest.additions`, guest store, checkout `guestItems`, cart quote).
+- **#24** კალათა: `configuredParts[].thumbnailUrl` (`img(…,200)`), `slug` ბმული, null → placeholder; ჩანაცვლების შემდეგ კალათა თავიდან GET-ით.
+- **#25** WhatsApp: პროდუქტი/კატეგორია/ქვე/მინი `whatsAppNumber` (მინი→ქვე→კატეგორია fallback), ტექსტები სპეკით. საერთო ნომრის ბექის ველი უცნობია — ჯერ ძველი fallback ნომერი რჩება `lib/whatsapp.ts`-ში.
+- **#27** უკვე სწორად იყო (`/products/deals` + `/deals/categories`, `dealsOnly` არ გამოიყენება). **#29** Configurator უკვე `displayOrder`-ით ალაგებდა; offline fallback სია ახალ რიგზე გადალაგდა. #21 — კოდი არ სჭირდება.
+- ტესტები: proxy route-ების რიცხვი 31→34; test-storefront-contracts/test-site-issues mock-ები + ახალი შემოწმებები. tsc ✔, eslint 0 error, ყველა test:* ✔, `npm run build` ✔. ვიზუალურად/ბრაუზერში არ შემოწმებულა; ახალი ბექის deploy-მდე ახალი ფუნქციები ვერ გამოჩნდება. არ არის დაკომიტებული.
+
+---
+
 ## 2026-12-04 (20) — prebuilt/სეტის ნაწილის შეცვლა: ბექის ფილტრები
 
 - სპეკი: `2026-12-04-STOREFRONT-prebuilt-swap-filters.md`.

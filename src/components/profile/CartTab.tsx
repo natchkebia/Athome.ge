@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { PencilFill, TrashFill } from "react-bootstrap-icons";
 import { useCommerce } from "@/contexts/CommerceContext";
 import { normalizeMediaUrl } from "@/lib/storefront/products";
+import { img } from "@/lib/media/img";
+import { pickupAvailabilityText } from "@/lib/storefront/deliveryTexts";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { getPrebuiltConfiguration, quotePrebuiltConfiguration } from "@/lib/api/prebuilt";
 import { getStorefrontProduct, getStorefrontProducts } from "@/lib/api/storefront";
@@ -33,10 +35,13 @@ export type CartItem = {
   isSystem?: boolean;
   isPrebuilt?: boolean;
   slug?: string;
+  /** #16: "გატანა დღესვე — {ფილიალი}" / "გატანა მომდევნო დღეს" from the product's stockLocations. */
+  pickupText?: string | null;
   systemProducts?: {
     id: number;
     title: string;
-    image?: string;
+    image?: string | null;
+    slug?: string | null;
     price?: number;
     quantity: number;
   }[];
@@ -67,9 +72,13 @@ export default function CartTab({ showSummary = true }: CartTabProps) {
       isSystem: item.isConfigured,
       isPrebuilt: Boolean(item.isConfigured || item.configuredParts?.length || /^athomepc\b/i.test(item.productName ?? "")),
       slug: item.slug,
+      pickupText: item.isConfigured || item.isInStock === false ? null : pickupAvailabilityText(item.stockLocations, en),
+      // #24: photo and link per part, from the cart response (re-read after every swap/addition).
       systemProducts: item.configuredParts?.map((part) => ({
         id: part.productId,
         title: part.name,
+        image: (part.imageUrl ?? part.thumbnailUrl) ? img(normalizeMediaUrl((part.imageUrl ?? part.thumbnailUrl) as string), 200) : null,
+        slug: part.slug,
         quantity: part.quantity,
       })),
     }));
@@ -205,11 +214,20 @@ export default function CartTab({ showSummary = true }: CartTabProps) {
                   <div className={styles.info}>
                     <p>{en ? "Code" : "კოდი"}: {item.id}</p>
                     <h5>{item.title}</h5>
+                    {item.pickupText && <p className={styles.pickupHint}>{item.pickupText}</p>}
 
                     {item.isSystem && (
                       <div className={styles.configuredParts}>
                         <strong>{en ? "Configured parts" : "შეცვლილი კონფიგურაცია"}</strong>
-                        <ul>{item.systemProducts?.map((part) => <li key={part.id}>{part.title} × {part.quantity}</li>)}</ul>
+                        <ul className={styles.configuredPartList}>{item.systemProducts?.map((part) => <li key={part.id}>
+                          {part.image
+                            ? <img className={styles.partThumb} src={part.image} alt="" loading="lazy" decoding="async" />
+                            : <span className={`${styles.partThumb} ${styles.partThumbEmpty}`} aria-hidden="true"><img src="/icons/Logo.svg" alt="" /></span>}
+                          {part.slug
+                            ? <a href={`/products/search/${encodeURIComponent(part.slug)}`} target="_blank" rel="noopener noreferrer">{part.title}</a>
+                            : <span>{part.title}</span>}
+                          <span className={styles.partQty}>× {part.quantity}</span>
+                        </li>)}</ul>
                         <button type="button" onClick={() => router.push(`/prebuilt/${item.id}`)}>{en ? "Edit configuration" : "კონფიგურაციის რედაქტირება"}</button>
                       </div>
                     )}

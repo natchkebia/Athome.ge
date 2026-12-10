@@ -21,3 +21,9 @@
 .panel .invoiceButton:disabled { opacity: 0.65; cursor: wait; }
 .invoiceError { color: #b43a31; font-size: 13px; line-height: 1.45; }
 @media (max-width: 560px) { .panel { padding: 16px; } }
+/* #4: receipt upload */
+.receipt { margin-top: 16px; padding-top: 16px; border-top: 1px solid #cfdee5; h4 { margin: 0 0 8px; font-size: 16px; } p { margin: 0 0 10px; } }
+.receiptForm { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; input[type="file"] { max-width: 100%; font: inherit; font-size: 14px; } small { flex-basis: 100%; color: #5d6b72; font-size: 12px; } }
+.receiptDeadline { color: #8a5a00; font-weight: 600; }
+.receiptOk { color: #1d7a45; font-weight: 600; }
+.receiptError { color: #b43a31; font-weight: 600; }

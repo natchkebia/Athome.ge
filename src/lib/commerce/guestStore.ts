@@ -95,8 +95,9 @@ export function getGuestCart(): ProfileCart {
 export function addGuestCartItem(
   productId: number,
   quantity = 1,
-  swaps?: { componentProductId: number }[],
+  swaps?: { componentProductId: number; add?: boolean; quantity?: number }[],
 ): ProfileCart {
+  const configured = Boolean(swaps?.length);
   const cart = getGuestCart();
   const info = getCachedInfo(productId);
   const existing = cart.items.find((item) => item.productId === productId);
@@ -121,8 +122,8 @@ export function addGuestCartItem(
       oldPrice: info?.oldPrice ?? items[index].oldPrice,
       isInStock: info?.isInStock ?? items[index].isInStock,
       availableQuantity: info?.availableQuantity ?? items[index].availableQuantity,
-      swaps: swaps?.length ? swaps : items[index].swaps,
-      isConfigured: swaps?.length ? true : items[index].isConfigured,
+      swaps: configured ? (swaps?.length ? swaps : undefined) : items[index].swaps,
+      isConfigured: configured ? true : items[index].isConfigured,
       quantity: newQty,
       lineTotal: price * newQty,
     };
@@ -141,7 +142,7 @@ export function addGuestCartItem(
       isInStock: info?.isInStock ?? true,
       availableQuantity: info?.availableQuantity,
       swaps: swaps?.length ? swaps : undefined,
-      isConfigured: Boolean(swaps?.length),
+      isConfigured: configured,
     });
   }
 
@@ -183,21 +184,47 @@ export function updateGuestCartItem(
 
 export function replaceGuestCartConfiguration(
   productId: number,
-  swaps: { componentProductId: number }[],
+  swaps: { componentProductId: number; add?: boolean; quantity?: number }[],
   price: number,
-  configuredParts: { productId: number; name: string; quantity: number }[],
+  configuredParts: NonNullable<ProfileCart["items"][number]["configuredParts"]>,
+  // 2026-12-08: the quote's machine name/slug/image — a swapped case changes the image.
+  info: { productName?: string | null; imageUrl?: string | null; slug?: string | null } = {},
 ): ProfileCart {
   const cart = getGuestCart();
   const items = cart.items.map((item) =>
     item.productId === productId
       ? {
           ...item,
+          productName: info.productName || item.productName,
+          imageUrl: info.imageUrl || item.imageUrl,
+          slug: info.slug || item.slug,
           swaps,
           isConfigured: true,
           configuredParts,
           sellingPrice: price,
           unitPrice: price,
           lineTotal: price * item.quantity,
+        }
+      : item
+  );
+  const next = recalcCart(items);
+  write(CART_KEY, next);
+  return next;
+}
+
+/** Fills display fields of a stored line (e.g. an old configured line saved without an image). */
+export function patchGuestCartItemInfo(
+  productId: number,
+  patch: { productName?: string; imageUrl?: string; slug?: string },
+): ProfileCart {
+  const cart = getGuestCart();
+  const items = cart.items.map((item) =>
+    item.productId === productId
+      ? {
+          ...item,
+          productName: patch.productName || item.productName,
+          imageUrl: patch.imageUrl || item.imageUrl,
+          slug: patch.slug || item.slug,
         }
       : item
   );

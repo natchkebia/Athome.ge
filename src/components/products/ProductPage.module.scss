@@ -1324,3 +1324,42 @@ a.officialChip:hover {
     }
   }
 }
+
+// #16: "გატანა დღესვე — {ფილიალი}" / "გატანა მომდევნო დღეს".
+.pickupHint {
+  color: $ink-2;
+  font-weight: 600;
+}
+
+// #23: "+ დამატება" next to "შეცვლა", empty addable slots, remove button of an addition.
+.swapButton + .swapButton {
+  margin-left: 0;
+}
+
+.buildItemEmpty .buildName small {
+  color: $ink-2;
+  font-style: italic;
+}
+
+.addRemove {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid $line-2;
+  border-radius: 50%;
+  background: #fff;
+  color: $ink-2;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: #c83255;
+    color: #c83255;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+}

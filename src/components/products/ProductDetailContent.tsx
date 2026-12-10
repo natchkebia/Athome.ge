@@ -24,10 +24,10 @@ export default function ProductDetailContent({ product, category, slug }: {
     const url = new URL(window.location.href);
     url.search = "";
     url.hash = "";
-    setContactProduct({ name: product.name, sku: product.sku, url: url.toString() });
+    setContactProduct({ name: product.name, sku: product.sku, url: url.toString(), whatsAppNumber: product.whatsAppNumber });
 
     return () => setContactProduct(null);
-  }, [product?.name, product?.sku, category, slug, setContactProduct]);
+  }, [product?.name, product?.sku, product?.whatsAppNumber, category, slug, setContactProduct]);
 
   const productType = product.subCategory ?? product.category;
   const breadcrumbs = [

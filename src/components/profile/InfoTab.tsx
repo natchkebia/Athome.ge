@@ -11,9 +11,24 @@ import {
 } from "@/lib/auth/profilePreferences";
 import { updateCheckoutProfile } from "@/lib/api/checkoutProfile";
 import AtHomeLoader from "@/components/shared/AtHomeLoader";
+import CitizenshipChoice from "@/components/shared/CitizenshipChoice";
+import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
+import {
+  citizenshipCode,
+  countryRequiredText,
+  normalizeCitizenship,
+  parseCitizenship,
+  personalIdApiErrorText,
+  personalIdInputProps,
+  personalIdLabel,
+  personalIdPlaceholder,
+  normalizePersonalId,
+  sanitizePersonalId,
+  validatePersonalId,
+} from "@/lib/personalId";
 import styles from "./InfoTab.module.scss";
 
-const PROFILE_FIELD_LABELS = { firstName: "სახელი", lastName: "გვარი", email: "ელ.ფოსტა", phone: "ტელეფონი", additionalPhone: "დამატებითი ნომერი", personalNumber: "პირადი ნომერი", accountType: "ანგარიშის ტიპი", companyName: "კომპანიის სახელი", identificationCode: "საიდენტიფიკაციო კოდი", representativeName: "წარმომადგენელი" };
+const PROFILE_FIELD_LABELS = { firstName: "სახელი", lastName: "გვარი", email: "ელ.ფოსტა", phone: "ტელეფონი", additionalPhone: "დამატებითი ნომერი", personalNumber: "პირადი ნომერი", citizenship: "მოქალაქეობა", citizenshipCountry: "მოქალაქეობის ქვეყანა", accountType: "ანგარიშის ტიპი", companyName: "კომპანიის სახელი", identificationCode: "საიდენტიფიკაციო კოდი", representativeName: "წარმომადგენელი" };
 
 type InfoTabProps = {
   user: AuthUser;
@@ -30,6 +45,7 @@ export default function InfoTab({
   onGenderChange,
   onUserChange,
 }: InfoTabProps) {
+  const en = useStorefrontLocale() === "en";
   const [showPasswords, setShowPasswords] = useState({
     old: false,
     new: false,
@@ -42,6 +58,8 @@ export default function InfoTab({
     phone: user.phone ?? "",
     additionalPhone: user.additionalPhone ?? "",
     personalNumber: user.personalNumber ?? "",
+    citizenship: normalizeCitizenship(user.citizenship),
+    citizenshipCountry: parseCitizenship(user.citizenship).country,
     accountType: user.accountType ?? "physical",
     companyName: user.companyName ?? "",
     identificationCode: user.identificationCode ?? "",
@@ -67,6 +85,8 @@ export default function InfoTab({
       phone: user.phone ?? "",
       additionalPhone: user.additionalPhone ?? "",
       personalNumber: user.personalNumber ?? "",
+      citizenship: normalizeCitizenship(user.citizenship),
+      citizenshipCountry: parseCitizenship(user.citizenship).country,
       accountType: user.accountType ?? "physical",
       companyName: user.companyName ?? "",
       identificationCode: user.identificationCode ?? "",
@@ -78,7 +98,7 @@ export default function InfoTab({
     setShowPasswords((p) => ({ ...p, [field]: !p[field] }));
 
   const getErrorText = (error: unknown) =>
-    error instanceof Error ? error.message : "დაფიქსირდა შეცდომა";
+    personalIdApiErrorText(error, en) ?? (error instanceof Error ? error.message : "დაფიქსირდა შეცდომა");
 
   const handleChange =
     (field: keyof typeof form) => (event: ChangeEvent<HTMLInputElement>) => {
@@ -130,9 +150,20 @@ export default function InfoTab({
 
     try {
       // Partial update: only changed fields are sent; "" clears a field on the backend.
-      const changes = Object.fromEntries(Object.entries(form).filter(([key, value]) => key !== "email" && value !== (user[key as keyof AuthUser] ?? (key === "accountType" ? "physical" : ""))));
+      const changes: Record<string, string> = Object.fromEntries(Object.entries(form).filter(([key, value]) => key !== "email" && key !== "citizenship" && key !== "citizenshipCountry" && value !== (user[key as keyof AuthUser] ?? (key === "accountType" ? "physical" : ""))));
+      // #1: citizenship decides how the backend validates the number, so they always travel together.
+      if (form.accountType !== "legal" && form.citizenship === "foreign" && !form.citizenshipCountry) throw new Error(countryRequiredText(en));
+      const nextCitizenship = citizenshipCode(form.citizenship, form.citizenshipCountry);
+      const citizenshipChanged = nextCitizenship !== citizenshipCode(normalizeCitizenship(user.citizenship), parseCitizenship(user.citizenship).country);
+      if (citizenshipChanged || "personalNumber" in changes) {
+        changes.citizenship = nextCitizenship;
+        changes.personalNumber = normalizePersonalId(form.personalNumber, form.citizenship);
+      }
       if (!Object.keys(changes).length) return;
-      if (changes.personalNumber && !/^\d{11}$/.test(String(changes.personalNumber))) throw new Error("პირადი ნომერი უნდა იყოს 11 ციფრი");
+      if (changes.personalNumber) {
+        const personalIdError = validatePersonalId(changes.personalNumber, form.citizenship, en);
+        if (personalIdError) throw new Error(personalIdError);
+      }
       const updatedUser = await updateCheckoutProfile(changes);
       storeProfileGender(gender);
       onUserChange(updatedUser);
@@ -231,7 +262,28 @@ export default function InfoTab({
           {renderInput("companyName", form.companyName)}
           {renderInput("identificationCode", form.identificationCode)}
           {renderInput("representativeName", form.representativeName)}
-        </> : renderInput("personalNumber", form.personalNumber)}
+        </> : <>
+          <CitizenshipChoice
+            name="profile-citizenship"
+            value={form.citizenship}
+            en={en}
+            className={styles.citizenship}
+            countryClassName={styles.citizenshipCountry}
+            country={form.citizenshipCountry}
+            onCountryChange={(country) => setForm((current) => ({ ...current, citizenshipCountry: country }))}
+            onChange={(next) => setForm((current) => ({ ...current, citizenship: next, personalNumber: sanitizePersonalId(current.personalNumber, next) }))}
+          />
+          <div className={styles.editableField}>
+            <input
+              type="text"
+              {...personalIdInputProps(form.citizenship)}
+              aria-label={personalIdLabel(form.citizenship, en)}
+              placeholder={personalIdPlaceholder(form.citizenship, en)}
+              value={form.personalNumber}
+              onChange={(event) => setForm((current) => ({ ...current, personalNumber: sanitizePersonalId(event.target.value, current.citizenship) }))}
+            />
+          </div>
+        </>}
         <div className={styles.radioGroup}>
           <div>
             <input

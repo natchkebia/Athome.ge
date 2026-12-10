@@ -293,3 +293,14 @@
     }
   }
 }
+
+// #28: delivery timeframes under the "Delivery" link.
+.delivery-term {
+  font-size: 12px;
+  line-height: 1.45;
+  opacity: 0.85;
+
+  strong {
+    font-weight: 600;
+  }
+}

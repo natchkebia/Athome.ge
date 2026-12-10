@@ -5,6 +5,19 @@ import styles from "./Step1Contact.module.scss";
 import { useRouter } from "next/navigation";
 import { getCheckoutProfile } from "@/lib/api/checkoutProfile";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
+import CitizenshipChoice from "@/components/shared/CitizenshipChoice";
+import {
+  countryRequiredText,
+  normalizeCitizenship,
+  parseCitizenship,
+  personalIdInputProps,
+  personalIdLabel,
+  personalIdPlaceholder,
+  normalizePersonalId,
+  sanitizePersonalId,
+  validatePersonalId,
+  type Citizenship,
+} from "@/lib/personalId";
 
 function checkoutPhone(value?: string | null) {
   const digits = value?.replace(/\D/g, "") ?? "";
@@ -23,6 +36,10 @@ export interface FormValues {
   phone: string;
   altPhone: string;
   personalId: string;
+  /** #1: individuals only; decides how personalId is validated. Missing on old saved drafts → georgian. */
+  citizenship?: Citizenship;
+  /** ISO alpha-2 of a foreign citizen. */
+  citizenshipCountry?: string;
   companyName: string;
   companyId: string;
   email: string;
@@ -50,6 +67,8 @@ export default function Step1Contact({ onNext, initialData }: Step1Props) {
     phone: "",
     altPhone: "",
     personalId: "",
+    citizenship: "georgian",
+    citizenshipCountry: "",
     companyName: "",
     companyId: "",
     email: "",
@@ -88,6 +107,12 @@ export default function Step1Contact({ onNext, initialData }: Step1Props) {
           phone: touched.current.has("phone") ? prev.phone : prev.phone || checkoutPhone(user.phone) || "",
           altPhone: touched.current.has("altPhone") ? prev.altPhone : prev.altPhone || checkoutPhone(user.additionalPhone) || "",
           personalId: touched.current.has("personalId") ? prev.personalId : prev.personalId || user.personalNumber || "",
+          ...((touched.current.has("citizenship") || touched.current.has("personalId") || prev.personalId)
+            ? {}
+            : (() => {
+                const parsed = parseCitizenship(user.citizenship);
+                return { citizenship: parsed.citizenship, citizenshipCountry: parsed.country };
+              })()),
           companyName: touched.current.has("companyName") ? prev.companyName : prev.companyName || user.companyName || "",
           companyId: touched.current.has("companyId") ? prev.companyId : prev.companyId || user.identificationCode || "",
         }));
@@ -129,9 +154,10 @@ export default function Step1Contact({ onNext, initialData }: Step1Props) {
       if (!form.lastName.trim())
         validationErrors.lastName = en ? "Enter your last name" : "შეავსეთ გვარი";
 
-      const personalIdRegex = /^\d{11}$/;
-      if (!personalIdRegex.test(form.personalId))
-        validationErrors.personalId = en ? "Personal ID must contain 11 digits" : "პირადი ნომერი უნდა იყოს 11 ციფრი";
+      const personalIdError = normalizeCitizenship(form.citizenship) === "foreign" && !form.citizenshipCountry
+        ? countryRequiredText(en)
+        : validatePersonalId(form.personalId, normalizeCitizenship(form.citizenship), en);
+      if (personalIdError) validationErrors.personalId = personalIdError;
     }
 
     if (form.type === "company") {
@@ -146,7 +172,9 @@ export default function Step1Contact({ onNext, initialData }: Step1Props) {
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length === 0) {
-      onNext?.(form);
+      onNext?.(form.type === "company"
+        ? form
+        : { ...form, personalId: normalizePersonalId(form.personalId, normalizeCitizenship(form.citizenship)) });
     }
   };
 
@@ -254,12 +282,36 @@ export default function Step1Contact({ onNext, initialData }: Step1Props) {
         <div style={{ flex: 1 }}>
           {form.type === "individual" && (
             <>
+              <CitizenshipChoice
+                name="checkout-citizenship"
+                value={normalizeCitizenship(form.citizenship)}
+                country={form.citizenshipCountry ?? ""}
+                countryClassName={inputClass("personalId")}
+                onCountryChange={(country) => {
+                  touched.current.add("citizenship");
+                  setForm((current) => ({ ...current, citizenshipCountry: country }));
+                  setErrors((current) => ({ ...current, personalId: "" }));
+                }}
+                en={en}
+                onChange={(next) => {
+                  touched.current.add("citizenship");
+                  setForm((current) => ({ ...current, citizenship: next, personalId: sanitizePersonalId(current.personalId, next) }));
+                  setErrors((current) => ({ ...current, personalId: "" }));
+                }}
+              />
               <input
                 name="personalId"
                 required aria-required="true"
+                {...personalIdInputProps(normalizeCitizenship(form.citizenship))}
                 value={form.personalId}
-                onChange={handleChange}
-                placeholder={en ? "Personal ID" : "პირადი ნომერი"}
+                onChange={(event) => {
+                  touched.current.add("personalId");
+                  const value = sanitizePersonalId(event.target.value, normalizeCitizenship(form.citizenship));
+                  setForm((current) => ({ ...current, personalId: value }));
+                  setErrors((current) => ({ ...current, personalId: "" }));
+                }}
+                aria-label={personalIdLabel(normalizeCitizenship(form.citizenship), en)}
+                placeholder={personalIdPlaceholder(normalizeCitizenship(form.citizenship), en)}
                 className={inputClass("personalId")}
               />
               {errors.personalId && <div className={styles.error}>{errors.personalId}</div>}

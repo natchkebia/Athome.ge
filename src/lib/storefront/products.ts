@@ -93,7 +93,10 @@ export function mapStorefrontSearchProductToCard(
     id: product.id ?? fallbackId,
     image: normalizeMediaUrl(product.thumbnailUrl),
     title: product.name,
-    oldPrice: product.compareAtPrice ?? undefined,
+    // #19: struck-through price only from compareAtPrice, and only when above the price.
+    oldPrice: product.compareAtPrice && product.compareAtPrice > product.effectivePrice
+      ? product.compareAtPrice
+      : undefined,
     newPrice: product.effectivePrice,
     discountPercent: product.discountPercent,
     discount:

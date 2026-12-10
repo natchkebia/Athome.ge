@@ -17,6 +17,19 @@ import EmailVerification from "@/components/auth/EmailVerification";
 import { ApiError } from "@/lib/api/client";
 import { storeProfileGender } from "@/lib/auth/profilePreferences";
 import AtHomeLoader from "@/components/shared/AtHomeLoader";
+import CitizenshipChoice from "@/components/shared/CitizenshipChoice";
+import {
+  citizenshipCode,
+  countryRequiredText,
+  personalIdApiErrorText,
+  personalIdInputProps,
+  personalIdLabel,
+  personalIdPlaceholder,
+  normalizePersonalId,
+  sanitizePersonalId,
+  validatePersonalId,
+  type Citizenship,
+} from "@/lib/personalId";
 import styles from "./authorization.module.scss";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { getSocialAuthToken } from "@/lib/auth/socialAuth";
@@ -37,6 +50,9 @@ export default function AuthForm() {
   const [selectedGender, setSelectedGender] = useState<"male" | "female">(
     "male"
   );
+  const [citizenship, setCitizenship] = useState<Citizenship>("georgian");
+  const [citizenshipCountry, setCitizenshipCountry] = useState("");
+  const [personalNumber, setPersonalNumber] = useState("");
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -75,7 +91,7 @@ export default function AuthForm() {
   const clearFeedback = () => setFeedback(null);
 
   const getErrorText = (error: unknown) =>
-    error instanceof Error ? error.message : "დაფიქსირდა შეცდომა";
+    personalIdApiErrorText(error, en) ?? (error instanceof Error ? error.message : "დაფიქსირდა შეცდომა");
 
   const handleSocialLogin = async (provider: "google" | "facebook") => {
     clearFeedback();
@@ -154,6 +170,17 @@ export default function AuthForm() {
       return;
     }
 
+    // #1: the personal number is optional on registration, but when given it must match the citizenship.
+    const personalIdError = personType === "physical" && citizenship === "foreign" && !citizenshipCountry
+      ? countryRequiredText(en)
+      : personType === "physical" && personalNumber.trim()
+        ? validatePersonalId(personalNumber, citizenship, en)
+        : null;
+    if (personalIdError) {
+      setFeedback({ type: "error", text: personalIdError });
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -166,7 +193,8 @@ export default function AuthForm() {
           firstName: String(formData.get("firstName") ?? ""),
           lastName: String(formData.get("lastName") ?? ""),
           gender,
-          personalNumber: String(formData.get("personalNumber") ?? ""),
+          personalNumber: normalizePersonalId(personalNumber, citizenship),
+          citizenship: citizenshipCode(citizenship, citizenshipCountry),
           email,
           phone: String(formData.get("phone") ?? ""),
           additionalPhone: String(formData.get("additionalPhone") ?? ""),
@@ -857,7 +885,26 @@ export default function AuthForm() {
                         required
                       />
 
-                      <input type="text" name="personalNumber" inputMode="numeric" pattern="[0-9]{11}" maxLength={11} placeholder={en ? "Personal ID (11 digits, optional)" : "პირადი ნომერი (11 ციფრი, არასავალდებულო)"} />
+                      <CitizenshipChoice
+                        name="citizenship"
+                        value={citizenship}
+                        country={citizenshipCountry}
+                        onCountryChange={setCitizenshipCountry}
+                        en={en}
+                        onChange={(next) => {
+                          setCitizenship(next);
+                          setPersonalNumber((current) => sanitizePersonalId(current, next));
+                        }}
+                      />
+                      <input
+                        type="text"
+                        name="personalNumber"
+                        {...personalIdInputProps(citizenship)}
+                        value={personalNumber}
+                        onChange={(event) => setPersonalNumber(sanitizePersonalId(event.target.value, citizenship))}
+                        aria-label={personalIdLabel(citizenship, en)}
+                        placeholder={personalIdPlaceholder(citizenship, en, true)}
+                      />
                       <input type="tel" name="additionalPhone" autoComplete="tel-national" pattern="[0-9+]*" placeholder={en ? "Additional phone (optional)" : "დამატებითი ნომერი (არასავალდებულო)"} />
                       <p className={styles.desc}>{en ? "At least 12 characters (maximum 128)." : "მინიმუმ 12 სიმბოლო (მაქსიმუმ 128)."}</p>
                       <div className={styles.password}>

@@ -1,24 +1,25 @@
 import Breadcrumb from "@/components/ breadcrumb/Breadcrumb";
 import styles from "./page.module.scss";
 import { headers } from "next/headers";
+import { deliveryTermLines, sameDayDeliveryText, storePickupText } from "@/lib/storefront/deliveryTexts";
 
 const deliveryItems = [
   {
     icon: "/icons/Moped.svg",
     title: "მიწოდება თბილისის მასშტაბით იმავე დღეს (მხოლოდ სადარბაზომდე)",
-    text: "თუ შეკვეთას Athome.ge –ზე განახორციელებთ 13 საათამდე, ჩვენი კურიერი პროდუქტს მოგაწვდით იმავე დღეს 19 საათამდე (შაბათ-კვირის, ოფიციალური უქმე დღეების გარდა).",
+    text: sameDayDeliveryText(false),
     bold: "ტარიფი: მიწოდების ღირებულებას შეკვეთის გვერდზე ავტომატურად დაგიგენერირებთ საიტი ადგილდმებარეობის და ნივთის ზომის მიხედვით.",
   },
   {
     icon: "/icons/gift.svg",
     title: "მიწოდება მთელი საქართველოს მასშტაბით",
-    text: "მიწოდების ტარიფები და ვადები ინდივიდუალურია ქალაქისა და პროდუქტის წონის მიხედვით.",
+    text: deliveryTermLines(false).map((line) => `${line.label}: ${line.text}`).join(" "),
     bold: "ტარიფი: დაითვლება შეკვეთის დროს ავტომატურად ",
   },
   {
     icon: "/icons/logoo.svg",
     title: "გატანა მაღაზიიდან",
-    text: "12:00 საათამდე შეძენილი ნივთის გატანა შესაძლებელია 15:00 საათის შემდეგ 19:00 საათამდე – ჩვენი მისამართიდან ქ. თბილისი აკაკი წერეთლის 115, ქ.თბილისი, მერაბ კოსტავას  #73",
+    text: `${storePickupText(false)} მისამართები: ქ. თბილისი, აკაკი წერეთლის გამზ. #115; ქ. თბილისი, მერაბ კოსტავას ქ. #73.`,
     price: "ტარიფი: უფასო",
   },
 ];
@@ -35,19 +36,19 @@ export default async function DeliveryInfoPage() {
         {
           icon: "/icons/Moped.svg",
           title: "Same-day delivery within Tbilisi (to the building entrance only)",
-          text: "Place your order on Athome.ge before 1:00 PM and our courier will deliver it by 7:00 PM the same day, excluding weekends and public holidays.",
+          text: sameDayDeliveryText(true),
           bold: "Rate: The delivery fee is calculated automatically at checkout based on the location and item size.",
         },
         {
           icon: "/icons/gift.svg",
           title: "Delivery throughout Georgia",
-          text: "Delivery rates and timeframes vary depending on the city and product weight.",
+          text: deliveryTermLines(true).map((line) => `${line.label}: ${line.text}`).join(" "),
           bold: "Rate: Calculated automatically during checkout.",
         },
         {
           icon: "/icons/logoo.svg",
           title: "Store pickup",
-          text: "Items purchased before 12:00 PM can be collected between 3:00 PM and 7:00 PM from our stores at 115 Akaki Tsereteli Avenue or 73 Merab Kostava Street, Tbilisi.",
+          text: `${storePickupText(true)} Addresses: 115 Akaki Tsereteli Ave and 73 Merab Kostava St, Tbilisi.`,
           price: "Rate: Free",
         },
       ]

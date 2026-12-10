@@ -15,6 +15,8 @@ export type AuthUser = {
   phone: string;
   additionalPhone?: string | null;
   personalNumber?: string | null;
+  /** #1: ISO alpha-2 — "GE" (11-digit personal number) or a foreign country (4–30 letters/digits). */
+  citizenship?: string | null;
   accountType?: string | null;
   companyName?: string | null;
   identificationCode?: string | null;
@@ -41,6 +43,7 @@ export type LoginPayload = {
 export type IndividualRegisterPayload = {
   additionalPhone?: string;
   personalNumber?: string;
+  citizenship?: string;
   firstName: string;
   lastName: string;
   gender: string;

@@ -34,12 +34,14 @@ import {
   getCachedInfo,
   getGuestCart,
   getGuestWishlist,
+  patchGuestCartItemInfo,
   replaceGuestCartConfiguration,
   removeGuestCartItem,
   toggleGuestWishlistItem,
   updateGuestCartItem,
 } from "@/lib/commerce/guestStore";
 import { getStorefrontProduct } from "@/lib/api/storefront";
+import { getPrebuiltConfiguration, quotePrebuiltConfiguration } from "@/lib/api/prebuilt";
 import {
   clearCartReplacement,
   readCartReplacement,
@@ -54,16 +56,26 @@ type CommerceContextValue = {
   refreshCommerce: () => Promise<void>;
   refreshCart: () => Promise<void>;
   refreshWishlist: () => Promise<void>;
-  addToCart: (productId: number, quantity?: number, swaps?: { componentProductId: number }[]) => Promise<void>;
+  addToCart: (
+    productId: number,
+    quantity?: number,
+    swaps?: { componentProductId: number; add?: boolean; quantity?: number }[],
+  ) => Promise<void>;
   updateCartQuantity: (productId: number, quantity: number) => Promise<void>;
   replaceCartConfiguration: (
     productId: number,
-    swaps: { componentProductId: number }[],
+    swaps: { componentProductId: number; add?: boolean; quantity?: number }[],
     configuration: {
       price: number;
-      parts: { productId: number; name: string; quantity: number }[];
+      parts: { productId: number; name: string; quantity: number; thumbnailUrl?: string | null; slug?: string | null }[];
+      /** The quote's machine name/slug/image (a swapped case changes the image). */
+      name?: string | null;
+      imageUrl?: string | null;
+      slug?: string | null;
     },
   ) => Promise<void>;
+  /** Guest only: keeps a configured line's name/slug/image in step with the latest quote (no-op when signed in or unchanged). */
+  syncConfiguredLineInfo: (productId: number, info: { name?: string | null; imageUrl?: string | null; slug?: string | null }) => void;
   removeFromCart: (productId: number) => Promise<void>;
   clearCart: () => Promise<void>;
   toggleWishlist: (productId: number) => Promise<void>;
@@ -136,6 +148,47 @@ function hydrateCart(cart: ProfileCart): ProfileCart {
   };
 }
 
+// 2026-12-08: configured guest lines saved before the backend returned the machine's image were
+// stored with the parts list as their name and no image. Fetch the prebuilt once per such line and
+// write name/image/slug back to localStorage, so the next load needs no request. A line with swaps is
+// quoted instead: a swapped case changes the image; GET prebuilt is the fallback.
+async function fillConfiguredGuestLines(cart: ProfileCart): Promise<ProfileCart> {
+  const stale = cart.items.filter((item) => item.isConfigured && !item.imageUrl);
+  if (stale.length === 0) return cart;
+  let next = cart;
+  const results = await Promise.allSettled(stale.map(async (item) => {
+    if (item.swaps?.length) {
+      try {
+        const quote = await quotePrebuiltConfiguration(item.productId, item.swaps);
+        if (quote.imageUrl) return quote;
+      } catch { /* fall back to the machine itself */ }
+    }
+    return getPrebuiltConfiguration(item.productId);
+  }));
+  results.forEach((result, index) => {
+    if (result.status !== "fulfilled" || !result.value.imageUrl) return;
+    const machine = result.value;
+    const line = stale[index];
+    cacheProductInfo({
+      ...(getCachedInfo(line.productId) ?? { productId: line.productId, sellingPrice: line.sellingPrice }),
+      productId: line.productId,
+      productName: machine.name || line.productName,
+      imageUrl: machine.imageUrl ?? undefined,
+      slug: machine.slug ?? undefined,
+    });
+    next = patchGuestCartItemInfo(line.productId, {
+      productName: machine.name ?? undefined,
+      imageUrl: machine.imageUrl ?? undefined,
+      slug: machine.slug ?? undefined,
+    });
+  });
+  return next;
+}
+
+async function loadGuestCart(): Promise<ProfileCart> {
+  return hydrateConfiguratorCart(await fillConfiguredGuestLines(getGuestCart()));
+}
+
 const CONFIGURATOR_SLOTS: ConfiguratorSlot[] = [
   "cpu",
   "motherboard",
@@ -205,6 +258,8 @@ async function hydrateConfiguratorCart(cart: ProfileCart): Promise<ProfileCart> 
         ...item,
         isInStock: product.isAvailable && availableQuantity > 0,
         availableQuantity,
+        // #16: the cart response carries stockLocations now; the product page data is only the fallback.
+        stockLocations: item.stockLocations?.length ? item.stockLocations : product.stockLocations ?? undefined,
       };
     })
   );
@@ -295,7 +350,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
 
     if (!tokens?.accessToken) {
       // სტუმარი — კალათა/სურვილები localStorage-დან.
-      setCart(await hydrateConfiguratorCart(getGuestCart()));
+      setCart(await loadGuestCart());
       setWishlist(getGuestWishlist());
       return;
     }
@@ -320,7 +375,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
 
   const refreshCart = useCallback(async () => {
     if (!hasAccessToken()) {
-      setCart(await hydrateConfiguratorCart(getGuestCart()));
+      setCart(await loadGuestCart());
       return;
     }
 
@@ -382,12 +437,13 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
   }, [syncOnAuthChange]);
 
   const addToCart = useCallback(
-    async (productId: number, quantity = 1, swaps?: { componentProductId: number }[]) => {
+    async (productId: number, quantity = 1, swaps?: { componentProductId: number; add?: boolean; quantity?: number }[]) => {
+      const configured = Boolean(swaps?.length);
       const cachedProduct = getCachedInfo(productId);
       const currentItem = cartRef.current.items.find(
         (item) => item.productId === productId
       );
-      const availableQuantity = swaps?.length
+      const availableQuantity = configured
         ? null
         : await resolveAvailableQuantity(productId, currentItem?.slug);
       const requestedQuantity = (currentItem?.quantity ?? 0) + quantity;
@@ -478,7 +534,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
           // POST creates a row; PUT changes the absolute quantity of an
           // existing row. Serializing per product also prevents rapid clicks
           // from letting an older response overwrite a newer quantity.
-          const updatedCart = swaps?.length
+          const updatedCart = configured
             ? await addProfileCartItem(productId, quantity, swaps)
             : existingItem
               ? await updateProfileCartItem(productId, targetQuantity)
@@ -563,10 +619,13 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
 
   const replaceCartConfiguration = useCallback(async (
     productId: number,
-    swaps: { componentProductId: number }[],
+    swaps: { componentProductId: number; add?: boolean; quantity?: number }[],
     configuration: {
       price: number;
-      parts: { productId: number; name: string; quantity: number }[];
+      parts: { productId: number; name: string; quantity: number; thumbnailUrl?: string | null; slug?: string | null }[];
+      name?: string | null;
+      imageUrl?: string | null;
+      slug?: string | null;
     },
   ) => {
     const existing = cartRef.current.items.find((item) => item.productId === productId);
@@ -574,9 +633,9 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
 
     cacheProductInfo({
       productId,
-      productName: existing.productName,
-      imageUrl: existing.imageUrl,
-      slug: existing.slug,
+      productName: configuration.name || existing.productName,
+      imageUrl: configuration.imageUrl || existing.imageUrl,
+      slug: configuration.slug || existing.slug,
       sellingPrice: configuration.price,
       oldPrice: existing.oldPrice,
       isInStock: true,
@@ -588,6 +647,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
         swaps,
         configuration.price,
         configuration.parts,
+        { productName: configuration.name, imageUrl: configuration.imageUrl, slug: configuration.slug },
       );
       cartRef.current = nextCart;
       setCart(nextCart);
@@ -595,19 +655,42 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
-      const updatedCart = await addProfileCartItem(productId, existing.quantity, swaps);
-      if (isProfileCart(updatedCart)) {
-        const hydratedCart = await hydrateConfiguratorCart(updatedCart);
-        cartRef.current = hydratedCart;
-        setCart(hydratedCart);
-      } else {
-        await refreshCart();
-      }
+      await addProfileCartItem(productId, existing.quantity, swaps);
+      // #24: part photos come from the cart response — read the cart again after the change.
+      await refreshCart();
     } catch {
       await refreshCart();
       throw new Error("კონფიგურაციის განახლება ვერ მოხერხდა.");
     }
   }, [refreshCart]);
+
+  const syncConfiguredLineInfo = useCallback((
+    productId: number,
+    info: { name?: string | null; imageUrl?: string | null; slug?: string | null },
+  ) => {
+    if (hasAccessToken()) return;
+    const line = cartRef.current.items.find((item) => item.productId === productId && item.isConfigured);
+    if (!line || !info.imageUrl) return;
+    const changed = info.imageUrl !== line.imageUrl
+      || Boolean(info.name && info.name !== line.productName)
+      || Boolean(info.slug && info.slug !== line.slug);
+    if (!changed) return;
+    const cached = getCachedInfo(productId);
+    cacheProductInfo({
+      ...(cached ?? { productId, sellingPrice: line.sellingPrice }),
+      productId,
+      productName: info.name || line.productName,
+      imageUrl: info.imageUrl,
+      slug: info.slug || line.slug,
+    });
+    const nextCart = patchGuestCartItemInfo(productId, {
+      productName: info.name ?? undefined,
+      imageUrl: info.imageUrl,
+      slug: info.slug ?? undefined,
+    });
+    cartRef.current = nextCart;
+    setCart(nextCart);
+  }, []);
 
   const clearCart = useCallback(async () => {
     if (!hasAccessToken()) {
@@ -737,6 +820,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       addToCart,
       updateCartQuantity,
       replaceCartConfiguration,
+      syncConfiguredLineInfo,
       removeFromCart,
       clearCart,
       toggleWishlist,
@@ -756,6 +840,7 @@ export function CommerceProvider({ children }: { children: React.ReactNode }) {
       refreshWishlist,
       replaceCartConfiguration,
       removeFromCart,
+      syncConfiguredLineInfo,
       toggleWishlist,
       updateCartQuantity,
       wishlist,

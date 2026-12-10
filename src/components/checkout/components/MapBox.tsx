@@ -30,8 +30,12 @@ export default function MapBox({ coords, onMapClick }: Props) {
       style={{ height: "100%", width: "100%" }}
       scrollWheelZoom={true}
     >
+      {/* #3: OSM requires a Referer and attribution; single host, no {s}. subdomains. */}
       <TileLayer
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        referrerPolicy="strict-origin-when-cross-origin"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+        maxZoom={19}
       />
 
       <Recenter coords={coords} />

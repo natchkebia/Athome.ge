@@ -91,6 +91,19 @@ const backendSlotForPart = (slot: string): ConfiguratorSlot | null => {
   return match ?? null;
 };
 
+/** #23: an added part (sent as a swap with `add: true`), with what the UI needs to list it. */
+type AddedPart = { componentProductId: number; quantity: number; slot: string; name: string; slug?: string | null };
+
+const sameSlot = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+
+/** Replacements + additions in the one `swaps` array the quote and the cart take. */
+function combineSwaps(replacements: PrebuiltSwap[], added: AddedPart[]): PrebuiltSwap[] {
+  return [
+    ...replacements,
+    ...added.map(({ componentProductId, quantity }) => ({ componentProductId, add: true, quantity: Math.min(8, Math.max(1, quantity)) })),
+  ];
+}
+
 type Props = {
   productId: number;
   onConfiguredPrice?: (price: number | null) => void;
@@ -145,11 +158,13 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
   const editingCart = searchParams.get("editingCart") === "1";
   const requestedSlot = searchParams.get("slot");
   const autoOpenedSlot = useRef<string | null>(null);
-  const { cart, addToCart, refreshCart, replaceCartConfiguration } = useCommerce();
+  const { cart, addToCart, refreshCart, replaceCartConfiguration, syncConfiguredLineInfo } = useCommerce();
   const [base, setBase] = useState<PrebuiltConfiguration | null>(null);
   const [quote, setQuote] = useState<PrebuiltQuote | null>(null);
   const [swapsBySlot, setSwapsBySlot] = useState<Record<string, number>>({});
+  const [added, setAdded] = useState<AddedPart[]>([]);
   const [openSlot, setOpenSlot] = useState<string | null>(null);
+  const [modalMode, setModalMode] = useState<"swap" | "add">("swap");
   const [currentPart, setCurrentPart] = useState<{ name: string; slug?: string | null } | null>(null);
   const [allOptions, setAllOptions] = useState<ConfiguratorProduct[]>([]);
   const [options, setOptions] = useState<ConfiguratorProduct[]>([]);
@@ -173,12 +188,20 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
       setBase(result);
       const configured = cart.items.find((item) => item.productId === productId && item.isConfigured);
       if (configured?.swaps?.length) {
+        const savedAdditions = configured.swaps.filter((swap) => swap.add);
+        const addedIds = new Set(savedAdditions.map((swap) => swap.componentProductId));
         void quotePrebuiltConfiguration(productId, configured.swaps).then((savedQuote) => {
           if (!active) return;
           setQuote(savedQuote);
+          // 2026-12-08: the saved quote is the cart line's — a swapped case changes its image (guest cart only).
+          syncConfiguredLineInfo(productId, savedQuote);
+          setAdded(savedAdditions.map((swap) => {
+            const part = savedQuote.parts.find((item) => item.productId === swap.componentProductId);
+            return { componentProductId: swap.componentProductId, quantity: swap.quantity ?? 1, slot: part?.slot ?? "", name: part?.productName ?? `#${swap.componentProductId}`, slug: part?.slug };
+          }));
           const baseIds = new Set(result.parts.map((part) => part.productId));
           const next: Record<string, number> = {};
-          savedQuote.parts.forEach((part) => { if (!baseIds.has(part.productId)) next[part.slot] = part.productId; });
+          savedQuote.parts.forEach((part) => { if (!baseIds.has(part.productId) && !addedIds.has(part.productId)) next[part.slot] = part.productId; });
           setSwapsBySlot(next);
         });
         return;
@@ -200,7 +223,7 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
       }
     }).catch(() => {});
     return () => { active = false; };
-  }, [cart.items, productId]);
+  }, [cart.items, productId, syncConfiguredLineInfo]);
 
   useEffect(() => onConfiguredPrice?.(quote?.price ?? null), [onConfiguredPrice, quote?.price]);
   useEffect(() => {
@@ -214,11 +237,25 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
     () => Object.values(swapsBySlot).map((componentProductId) => ({ componentProductId })),
     [swapsBySlot],
   );
+  const allSwaps = useMemo(() => combineSwaps(swaps, added), [added, swaps]);
+  // #23: addable slots come from GET prebuilt → addableSlots (incl. slots not in the build yet);
+  // parts[].canAdd only adds slots an older payload might miss.
+  const addableSlots = useMemo(() => {
+    const result: string[] = [];
+    const push = (slot: string) => { if (slot && !result.some((item) => sameSlot(item, slot))) result.push(slot); };
+    (base?.addableSlots ?? []).forEach(push);
+    (base?.parts ?? []).forEach((part) => { if (part.canAdd) push(part.slot); });
+    (quote?.parts ?? []).forEach((part) => { if (part.canAdd) push(part.slot); });
+    return result;
+  }, [base?.addableSlots, base?.parts, quote?.parts]);
+  const isAddable = (slot: string) => addableSlots.some((item) => sameSlot(item, slot));
+  const emptyAddableSlots = addableSlots.filter((slot) => !parts.some((part) => sameSlot(part.slot, slot)));
 
-  const openOptions = useCallback(async (part: PrebuiltPart) => {
+  const openOptions = useCallback(async (part: Pick<PrebuiltPart, "slot" | "productName" | "slug">, mode: "swap" | "add" = "swap") => {
     setMessage("");
+    setModalMode(mode);
     setOpenSlot(part.slot);
-    setCurrentPart({ name: part.productName, slug: part.slug });
+    setCurrentPart(mode === "swap" ? { name: part.productName, slug: part.slug } : null);
     setLoadingOptions(true);
     setAllOptions([]);
     setOptions([]);
@@ -227,12 +264,14 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
     setInitialFacets(null);
     setFilterValues(EMPTY_FILTERS);
     try {
-      const result = await getAllPrebuiltSlotOptions(productId, part.slot);
+      const result = await getAllPrebuiltSlotOptions(productId, part.slot, mode === "add" ? { add: true } : {});
       setHidden(result.hiddenByCompatibility ?? 0);
-      setCurrentPart({
-        name: result.currentName || part.productName,
-        slug: result.currentSlug !== undefined ? result.currentSlug : part.slug,
-      });
+      if (mode === "swap") {
+        setCurrentPart({
+          name: result.currentName || part.productName,
+          slug: result.currentSlug !== undefined ? result.currentSlug : part.slug,
+        });
+      }
       const mapped = mapPrebuiltOptions(result, part.slot);
       if (Array.isArray(result.filters)) {
         const facets = { brands: result.brands ?? [], filters: result.filters };
@@ -262,6 +301,7 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
       }
       setFilteringOptions(true);
       void getAllPrebuiltSlotOptions(productId, openSlot, {
+        add: modalMode === "add",
         brandSlugs: filterValues.brandSlugs,
         ...priceQuery(filterValues.price, bounds),
         attributes: filterValues.attributes,
@@ -306,7 +346,7 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
     });
 
     return () => { active = false; };
-  }, [allOptions, filterValues, initialFacets, openSlot, productId]);
+  }, [allOptions, filterValues, initialFacets, modalMode, openSlot, productId]);
 
   useEffect(() => {
     if (!requestedSlot || autoOpenedSlot.current === requestedSlot || parts.length === 0) return;
@@ -316,11 +356,58 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
     void openOptions(target);
   }, [openOptions, parts, requestedSlot]);
 
+  const blockingText = (result: PrebuiltQuote) => result.blockingIssues
+    .map((issue) => issue.message ?? issue.detail ?? issue.ruleCode)
+    .filter(Boolean)
+    .join(" ");
+
+  /** #23: every change is re-quoted; a blocked addition is not kept. */
+  const applyAdditions = async (nextAdded: AddedPart[]): Promise<ProductSelectionResult> => {
+    const nextSwaps = combineSwaps(swaps, nextAdded);
+    try {
+      setBusy(true);
+      const result = await quotePrebuiltConfiguration(productId, nextSwaps);
+      if ((result.blockingIssues ?? []).length > 0) {
+        return { allowed: false, message: blockingText(result) || (en ? "This part cannot be added." : "ამ ნაწილის დამატება შეუძლებელია.") };
+      }
+      setAdded(nextAdded);
+      setQuote(result);
+      setOpenSlot(null);
+      if (editingCart) {
+        await replaceCartConfiguration(productId, nextSwaps, {
+          price: result.price,
+          parts: result.parts.map((part) => ({ productId: part.productId, name: part.productName, quantity: part.quantity, thumbnailUrl: part.thumbnailUrl, slug: part.slug })),
+          name: result.name,
+          imageUrl: result.imageUrl,
+          slug: result.slug,
+        });
+        setMessage(en ? "The cart configuration was updated." : "კალათაში კონფიგურაცია განახლდა.");
+      }
+      return { allowed: true };
+    } catch (error) {
+      return { allowed: false, message: error instanceof Error ? error.message : (en ? "This part cannot be added." : "ამ ნაწილის დამატება შეუძლებელია.") };
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeAddition = async (componentProductId: number) => {
+    const result = await applyAdditions(added.filter((item) => item.componentProductId !== componentProductId));
+    if (!result.allowed && result.message) setMessage(result.message);
+  };
+
   const chooseOption = async (product: ConfiguratorProduct): Promise<ProductSelectionResult> => {
     if (!openSlot) return { allowed: false };
+    if (modalMode === "add") {
+      const existing = added.find((item) => item.componentProductId === product.id);
+      const nextAdded = existing
+        ? added.map((item) => item.componentProductId === product.id ? { ...item, quantity: item.quantity + 1 } : item)
+        : [...added, { componentProductId: product.id, quantity: 1, slot: openSlot, name: product.title, slug: product.slug }];
+      return applyAdditions(nextAdded);
+    }
     const replacedPartProductId = parts.find((part) => part.slot === openSlot)?.productId;
     const next = { ...swapsBySlot, [openSlot]: product.id };
-    const nextSwaps = Object.values(next).map((componentProductId) => ({ componentProductId }));
+    const nextSwaps = combineSwaps(Object.values(next).map((componentProductId) => ({ componentProductId })), added);
     try {
       const result = await quotePrebuiltConfiguration(productId, nextSwaps);
       if ((result.blockingIssues ?? []).length > 0) {
@@ -340,10 +427,15 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
         setBusy(true);
         await replaceCartConfiguration(productId, nextSwaps, {
           price: result.price,
+          name: result.name,
+          imageUrl: result.imageUrl,
+          slug: result.slug,
           parts: result.parts.map((part) => ({
             productId: part.productId,
             name: part.productName,
             quantity: part.quantity,
+            thumbnailUrl: part.thumbnailUrl,
+            slug: part.slug,
           })),
         });
         if (replacedPartProductId) resolveStockShortfallPart(productId, replacedPartProductId);
@@ -359,18 +451,21 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
   };
 
   const addConfigured = async () => {
-    if (!base || swaps.length === 0 || (quote?.blockingIssues.length ?? 0) > 0) return;
+    if (!base || allSwaps.length === 0 || (quote?.blockingIssues.length ?? 0) > 0) return;
     const existing = cart.items.some((item) => item.productId === productId);
     if (existing && !window.confirm(en ? "This will replace the configuration already in your cart. Continue?" : "კალათაში არსებული ამ კომპიუტერის კონფიგურაცია ჩანაცვლდება. გავაგრძელოთ?")) return;
     setBusy(true);
     try {
+      // 2026-12-08: the guest cart line shows the machine (name, image, link) — never the list of parts.
       cacheProductInfo({
         productId,
-        productName: quote?.parts.map((part) => part.productName).join(" / ") || base.name,
+        productName: quote?.name || base.name,
+        imageUrl: quote?.imageUrl || base.imageUrl || undefined,
+        slug: quote?.slug || base.slug || undefined,
         sellingPrice: quote?.price ?? base.basePrice,
         isInStock: (quote?.buildableUnits ?? base.buildableUnits) > 0,
       });
-      await addToCart(productId, 1, swaps);
+      await addToCart(productId, 1, allSwaps);
       await refreshCart();
       setMessage(en ? "Configured PC added to cart." : "შეცვლილი კონფიგურაცია კალათაში დაემატა.");
     } catch (error) {
@@ -410,14 +505,24 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
       const after = quote.parts.find((part) => part.slot === slot);
       if (!after) return [];
       const delta = after.unitPrice * after.quantity - (before ? before.unitPrice * before.quantity : 0);
-      return [{ slot, name: after.productName, slug: after.slug, delta }];
-    });
-  }, [base, quote, swapsBySlot]);
+      return [{ slot, name: after.productName, slug: after.slug, delta, additionId: null as number | null }];
+    }).concat(added.map((item) => {
+      // Delta of an addition: its line from the quote (price is never summed by hand).
+      const line = quote.parts.find((part) => part.productId === item.componentProductId && !base.parts.some((basePart) => basePart.productId === part.productId));
+      return {
+        slot: item.slot,
+        name: item.quantity > 1 ? `${item.name} × ${item.quantity}` : item.name,
+        slug: item.slug,
+        delta: line ? line.unitPrice * item.quantity : 0,
+        additionId: item.componentProductId as number | null,
+      };
+    }));
+  }, [added, base, quote, swapsBySlot]);
 
   if (!base || base.parts.length === 0) return null;
   const blocking = quote?.blockingIssues ?? [];
   const bounds = priceBoundsOf(allOptions);
-  const showCartBar = !editingCart && swaps.length > 0;
+  const showCartBar = !editingCart && allSwaps.length > 0;
   const totalPrice = quote?.totalPrice ?? quote?.price ?? base.basePrice;
   const totalDelta = quote?.priceDelta ?? changes.reduce((sum, change) => sum + change.delta, 0);
   const outOfStock = Boolean(quote) && (quote?.buildableUnits ?? 0) <= 0;
@@ -467,8 +572,24 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
           <svg className={pp.icon} width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3L4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4" /></svg>
           {en ? "Change" : "შეცვლა"}
         </button>}
+        {isAddable(part.slot) && parts.findIndex((item) => item.slot === part.slot) === index && (
+          <button type="button" className={pp.swapButton} onClick={() => void openOptions(part, "add")}>
+            <span aria-hidden="true">+</span> {en ? "Add" : "დამატება"}
+          </button>
+        )}
       </li>;
-    })}</ul>
+    })}
+    {emptyAddableSlots.map((slot) => <li key={`empty-${slot}`} className={`${pp.buildItem} ${pp.buildItemEmpty}`}>
+      <span className={`${pp.buildThumb} ${pp.buildThumbEmpty}`}>
+        <svg className={pp.icon} width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d={SLOT_ICON_PATHS[slot.toLocaleLowerCase()] ?? DEFAULT_SLOT_ICON} /></svg>
+      </span>
+      <div className={pp.buildSlot}><span>{slotCode(slot)}</span><span>{configuratorSlotLabel(slot, en)}</span></div>
+      <div className={pp.buildName}><small>{en ? "Empty slot" : "ცარიელი სლოტი"}</small></div>
+      <button type="button" className={pp.swapButton} onClick={() => void openOptions({ slot, productName: "", slug: null }, "add")}>
+        <span aria-hidden="true">+</span> {en ? "Add" : "დამატება"}
+      </button>
+    </li>)}
+    </ul>
     <div className={pp.buildFooter}>
     {blocking.length > 0 && <div className={styles.prebuiltBlocking}><strong>{en ? "This configuration cannot be built" : "ეს კონფიგურაცია ვერ იწყობა"}</strong>{blocking.map((issue, index) => <p key={index}>{issue.message ?? issue.detail ?? issue.ruleCode}</p>)}</div>}
     {message && <p className={styles.prebuiltMessage}>{message}</p>}
@@ -479,12 +600,13 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
           <span className={totalDelta > 0 ? styles.prebuiltIncrease : totalDelta < 0 ? styles.prebuiltSaving : ""}>{formatDelta(totalDelta)}</span>
         </div>
         <ul>
-          {changes.map((change) => <li key={change.slot}>
-            <small>{configuratorSlotLabel(change.slot, en)}</small>
+          {changes.map((change) => <li key={change.additionId ? `add-${change.additionId}` : change.slot}>
+            <small>{change.additionId ? `+ ${configuratorSlotLabel(change.slot, en)}` : configuratorSlotLabel(change.slot, en)}</small>
             {change.slug
               ? <a href={partHref(change.slug)} target="_blank" rel="noopener noreferrer">{change.name}</a>
               : <span>{change.name}</span>}
             <b className={change.delta > 0 ? styles.prebuiltDeltaUp : change.delta < 0 ? styles.prebuiltDeltaDown : ""}>{formatDelta(change.delta)}</b>
+            {change.additionId != null && <button type="button" className={pp.addRemove} disabled={busy} aria-label={en ? `Remove ${change.name}` : `${change.name} — წაშლა`} onClick={() => void removeAddition(change.additionId as number)}>×</button>}
           </li>)}
         </ul>
       </div>
@@ -513,7 +635,9 @@ export default function PrebuiltConfigurator({ productId, onConfiguredPrice, onQ
         <svg className={pp.icon} width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </Link>
     </aside>
-    {openSlot && <ConfiguratorProductModal categoryKey={categoryForSlot(openSlot)} title={en ? `Change ${configuratorSlotLabel(openSlot, en).toLowerCase()}` : `${configuratorSlotLabel(openSlot, en)} — ნაწილის შეცვლა`} products={options} loading={loadingOptions || filteringOptions || busy} selectedProducts={[]} onClose={() => setOpenSlot(null)} onSelect={chooseOption} onUpdateQuantity={() => {}} brands={brands} filters={filters} filterValues={filterValues} priceBounds={bounds} onFilterValuesChange={setFilterValues} hiddenByCompatibility={hidden} totalCount={options.length}
+    {openSlot && <ConfiguratorProductModal categoryKey={categoryForSlot(openSlot)} title={modalMode === "add"
+      ? (en ? `Add ${configuratorSlotLabel(openSlot, en).toLowerCase()}` : `${configuratorSlotLabel(openSlot, en)} — დამატება`)
+      : (en ? `Change ${configuratorSlotLabel(openSlot, en).toLowerCase()}` : `${configuratorSlotLabel(openSlot, en)} — ნაწილის შეცვლა`)} products={options} loading={loadingOptions || filteringOptions || busy} selectedProducts={[]} onClose={() => setOpenSlot(null)} onSelect={chooseOption} onUpdateQuantity={() => {}} brands={brands} filters={filters} filterValues={filterValues} priceBounds={bounds} onFilterValuesChange={setFilterValues} hiddenByCompatibility={hidden} totalCount={options.length}
       headerNote={currentPart && <div className={styles.prebuiltCurrentPart}>
         <span>{en ? "Current part:" : "მიმდინარე ნაწილი:"}</span>
         {currentPart.slug

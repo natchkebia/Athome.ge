@@ -36,3 +36,36 @@ export function getSettlementPostalCodes(settlementId: number) {
     useProxy: true,
   });
 }
+
+export type ReverseGeocodeResult = {
+  displayName?: string | null;
+  city?: string | null;
+  region?: string | null;
+  street?: string | null;
+  houseNumber?: string | null;
+  postcode?: string | null;
+};
+
+export type GeocodeResult = {
+  found?: boolean;
+  lat?: number | null;
+  lng?: number | null;
+  displayName?: string | null;
+};
+
+/** #3: backend geocoder (replaces direct nominatim.openstreetmap.org/reverse from the browser). */
+export function reverseGeocode(lat: number, lon: number) {
+  return apiRequest<ReverseGeocodeResult>("/api/storefront/geo/reverse", {
+    query: { lat, lon },
+    useProxy: true,
+  });
+}
+
+/** #3: backend geocoder (replaces direct nominatim.openstreetmap.org/search from the browser). */
+export function geocodeAddress(q: string, city?: string) {
+  // `lang` is added by apiRequest for /api/storefront/* paths.
+  return apiRequest<GeocodeResult | null>("/api/storefront/geo/search", {
+    query: { q, ...(city ? { city } : {}) },
+    useProxy: true,
+  });
+}

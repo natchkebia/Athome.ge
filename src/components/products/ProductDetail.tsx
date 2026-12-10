@@ -12,6 +12,7 @@ import ProductGallery, { type ProductGalleryImage } from "./ProductGallery";
 // დასაბრუნებლად გააქტიურდეს import და ქვემოთ არსებული ProductReviews ბლოკი.
 // import ProductReviews from "./ProductReviews";
 import StockCheck from "./StockCheck";
+import { pickupAvailabilityText, sameDayDeliveryText, storePickupText } from "@/lib/storefront/deliveryTexts";
 import ProductSection from "../shared/ProductSection";
 import {
   getDealStorefrontProducts,
@@ -230,6 +231,7 @@ export default function ProductDetail({
   const router = useRouter();
   const isCompared = compareIds.has(product.id);
   const isAvailable = product.isAvailable && product.stockStatus !== "OutOfStock";
+  const pickupText = isAvailable ? pickupAvailabilityText(product.stockLocations, en) : null;
   const maxQuantity = Math.max(1, Math.floor(product.totalEffectiveQuantity || 1));
   const isAthomePrebuilt = product.brand?.slug?.toLocaleLowerCase() === "athomepc";
   const [fallbackRelatedProducts, setFallbackRelatedProducts] = useState<
@@ -599,6 +601,12 @@ export default function ProductDetail({
               <span aria-hidden="true">·</span>
               <span>{en ? "Stock by location:" : "მარაგი ლოკაციების მიხედვით:"}</span>
               <StockCheck stockLocations={product.stockLocations ?? []} />
+              {pickupText && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className={pp.pickupHint} title={storePickupText(en)}>{pickupText}</span>
+                </>
+              )}
             </div>
           )}
 
@@ -683,7 +691,7 @@ export default function ProductDetail({
           </div>
 
           <div className={pp.serviceLinks}>
-            <Link href="/delivery-info">
+            <Link href="/delivery-info" title={sameDayDeliveryText(en)}>
               <Icon size={20}><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14" /><circle cx="17" cy="18" r="2" /><circle cx="7" cy="18" r="2" /></Icon>
               <span>{en ? "Delivery" : "მიწოდება"}</span>
               <Icon size={16} d="M9 18l6-6-6-6" />

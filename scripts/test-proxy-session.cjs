@@ -98,7 +98,7 @@ const context = action => ({ params: Promise.resolve({segments: action.split('/'
     }
     routesChecked++;
   }
-  assert.equal(routesChecked, 31);
+  assert.equal(routesChecked, 37);
   delete process.env.INTERNAL_API_URL;
   assert.equal(Object.keys(loader()('src/lib/api/upstream.ts').upstreamHeaders(ipRequest({'cf-connecting-ip':'203.0.113.9'}))).length,0);
 

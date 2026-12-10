@@ -304,7 +304,7 @@
 
   li {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto; // 4th: remove button of an addition (#23)
     align-items: baseline;
     gap: 8px;
     font-size: 13px;

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import styles from "./Footer.module.scss";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
+import { deliveryTermLines } from "@/lib/storefront/deliveryTexts";
 import {
   getStorefrontCategories,
   type StorefrontCategory,
@@ -201,6 +202,11 @@ export default function Footer({ initialCategories }: FooterProps) {
               <li><Link href="/terms-and-conditions">{en ? "Terms and conditions" : "წესები და პირობები"}</Link></li>
               <li><Link href="/return-policy">{en ? "Return policy" : "დაბრუნების პოლიტიკა"}</Link></li>
               <li><Link href="/delivery-info">{en ? "Delivery" : "მიწოდება"}</Link></li>
+              {deliveryTermLines(en).map((line) => (
+                <li key={line.label} className={styles["delivery-term"]}>
+                  <strong>{line.label}:</strong> {line.text}
+                </li>
+              ))}
               <li><Link href="/privacy-policy">{en ? "Privacy policy" : "კონფიდენციალურობის პოლიტიკა"}</Link></li>
             </ul>
           </div>

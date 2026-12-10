@@ -4,6 +4,7 @@ import styles from "./Step3Method.module.scss";
 
 import AddressSelector from "./components/AddressSelector";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
+import { estimatedDeliveryText, expressUnavailableText, sameDayDeliveryText } from "@/lib/storefront/deliveryTexts";
 import { useCommerce } from "@/contexts/CommerceContext";
 import { getShippingQuote, type ShippingQuote } from "@/lib/api/checkout";
 import { useCartQuote } from "@/contexts/CartQuoteContext";
@@ -117,16 +118,9 @@ export default function Step3Delivery({ onNext, onPrev, customerName, customerPh
   const deliveryAmount = expressSelected && quote?.expressAmount != null
     ? quote.expressAmount
     : quote?.amount;
-  const expressReason = quote?.expressUnavailableReason;
-  const expressReasonText = expressReason === "after_cutoff"
-    ? (en ? "Finished for today — try again tomorrow." : "დღეისთვის დასრულდა — სცადეთ ხვალ.")
-    : expressReason === "non_working_day"
-      ? (en ? "Available on business days only." : "ხელმისაწვდომია მხოლოდ სამუშაო დღეებში.")
-      : expressReason === "zone_not_eligible"
-        ? (en ? "Express delivery is available only in Tbilisi." : "სწრაფი მიწოდება მხოლოდ თბილისშია ხელმისაწვდომი.")
-        : expressReason === "not_available_same_day"
-          ? (en ? "An item in your cart cannot arrive the same day." : "კალათაში არსებული ნივთის იმავე დღეს მოწოდება ვერ ხერხდება.")
-          : null;
+  const expressReason = quote?.expressUnavailableReason ?? quote?.expressReason ?? undefined;
+  const expressReasonText = expressUnavailableText(expressReason, en);
+  const estimatedText = quote ? estimatedDeliveryText(quote.estimatedDelivery, en) : null;
   const countdown = remainingSeconds == null
     ? null
     : `${Math.floor(remainingSeconds / 3600)}:${String(Math.floor((remainingSeconds % 3600) / 60)).padStart(2, "0")}:${String(remainingSeconds % 60).padStart(2, "0")}`;
@@ -207,6 +201,9 @@ export default function Step3Delivery({ onNext, onPrev, customerName, customerPh
               {quote.expressAvailable && <i aria-hidden="true">{expressSelected ? "✓" : ""}</i>}
             </button>
           )}
+          {(quote.expressAvailable || (expressReason && expressReason !== "disabled")) && (
+            <p className={styles.sameDayNote}>{sameDayDeliveryText(en)}</p>
+          )}
 
           <div className={styles.quoteCard} aria-live="polite">
             <div>
@@ -223,6 +220,9 @@ export default function Step3Delivery({ onNext, onPrev, customerName, customerPh
                   .filter(Boolean)
                   .join(" · ")}
               </small>
+            )}
+            {estimatedText && !expressSelected && (
+              <small className={styles.quoteHint}>{estimatedText}</small>
             )}
           <div className={styles.quoteTotal}>
               <span>{en ? "Total" : "ჯამი"}</span>

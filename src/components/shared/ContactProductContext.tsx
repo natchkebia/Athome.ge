@@ -12,11 +12,21 @@ export type ContactProduct = {
   name: string;
   sku: string;
   url: string;
+  /** #25: product's category WhatsApp number (API `whatsAppNumber`). */
+  whatsAppNumber?: string | null;
+};
+
+/** #25: category / subcategory / mini-category page context for the WhatsApp button. */
+export type ContactCategory = {
+  name: string;
+  whatsAppNumber?: string | null;
 };
 
 type ContactProductContextValue = {
   product: ContactProduct | null;
   setProduct: (product: ContactProduct | null) => void;
+  category: ContactCategory | null;
+  setCategory: (category: ContactCategory | null) => void;
 };
 
 const ContactProductContext = createContext<ContactProductContextValue | null>(
@@ -25,9 +35,10 @@ const ContactProductContext = createContext<ContactProductContextValue | null>(
 
 export function ContactProductProvider({ children }: { children: ReactNode }) {
   const [product, setProduct] = useState<ContactProduct | null>(null);
+  const [category, setCategory] = useState<ContactCategory | null>(null);
   const value = useMemo(
-    () => ({ product, setProduct }),
-    [product],
+    () => ({ product, setProduct, category, setCategory }),
+    [category, product],
   );
 
   return (

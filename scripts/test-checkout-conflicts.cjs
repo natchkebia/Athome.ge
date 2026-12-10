@@ -18,6 +18,7 @@ async function scenario(code) {
     if(name.endsWith('api/checkout'))return{submitCheckout:async payload=>{if(code==='TRANSFER_SUCCESS')assert.equal(payload.email,'mobile-qa@example.invalid');if(code==='TRANSFER_SUCCESS')return{orderId:1,orderNumber:'ORD-TEST-1',paymentMethod:'bankTransfer',paymentRedirectUrl:'https://must-not-follow.invalid'};throw new ApiError();}};
     if(name.endsWith('api/orders'))return{retryOrderPayment:async()=>{throw Error('must not initiate payment');}};
     if(name.includes('stockShortfall'))return{};
+    if(name.endsWith('lib/personalId'))return{citizenshipCode:(citizenship,country)=>citizenship==='foreign'?country:'GE',personalIdApiErrorText:()=>null};
     if(name.endsWith('.scss'))return{};
     componentNames.set(name,name);return{__esModule:true,default:name};
   };

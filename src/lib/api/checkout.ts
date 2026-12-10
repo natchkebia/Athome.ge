@@ -1,5 +1,6 @@
 import { apiRequest } from "./client";
 import { getStoredAuthTokens } from "@/lib/auth/tokens";
+import type { EstimatedDelivery } from "@/lib/storefront/deliveryTexts";
 
 // ---- Types (Swagger: /api/storefront/checkout, /api/storefront/shipping-methods, /api/payments/*) ----
 
@@ -11,7 +12,7 @@ export type SelectedBank = "bog" | "tbc" | "credo";
 export type CheckoutGuestItem = {
   productId: number;
   quantity: number;
-  swaps?: { componentProductId: number }[];
+  swaps?: { componentProductId: number; add?: boolean; quantity?: number }[];
 };
 
 export type CheckoutPayload = {
@@ -21,6 +22,8 @@ export type CheckoutPayload = {
   phone: string;
   additionalPhone?: string | null;
   personalId?: string | null;
+  /** #1: physical customers only; ISO alpha-2 ("GE" default). Without it the backend assumes GE (11 digits). */
+  citizenship?: string | null;
   deliveryType: DeliveryType;
   expressDelivery?: boolean;
   pickupBranchCode?: string | null;
@@ -134,8 +137,13 @@ export type ShippingQuote = {
     | "non_working_day"
     | "zone_not_eligible"
     | "not_available_same_day"
+    | "supplier_stock_only"
     | "disabled"
     | string;
+  /** Alias some backend builds use for expressUnavailableReason. */
+  expressReason?: string | null;
+  /** #28: zone text in the request language, e.g. "2 სამუშაო დღე"; null → nothing to show. */
+  estimatedDelivery?: EstimatedDelivery;
 };
 
 export type PaymentInitiateResponse = {

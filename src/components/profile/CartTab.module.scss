@@ -634,3 +634,48 @@
   li { margin: 3px 0; font-size: 12px; }
   button { padding: 0; border: 0; background: transparent; color: #10a9b4; font-size: 12px; cursor: pointer; }
 }
+
+// #24: one photo + linked name per configured part (photo from the cart response, ?w=200).
+.configuredParts .configuredPartList {
+  padding-left: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  a, span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
+  a:hover { color: #10a9b4; text-decoration: underline; }
+}
+
+.configuredParts .partThumb,
+.left .configuredParts img.partThumb {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: #fff;
+  object-fit: contain;
+}
+
+.configuredParts .partThumbEmpty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #dde9eb;
+
+  img { width: 20px; height: 20px; opacity: 0.5; }
+}
+
+.configuredParts .partQty { flex: 0 0 auto; color: #728188; }
+
+// #16: pickup hint under the product name.
+.pickupHint {
+  margin: 4px 0 0;
+  color: #24777e;
+  font-size: 12px;
+  font-weight: 600;
+}

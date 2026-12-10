@@ -114,7 +114,7 @@ src/
 ## სამუშაო წესები
 - Commit/push მხოლოდ მომხმარებლის თხოვნით. Commit message-ები მოკლე, ხშირად `fix: ...` ფორმატით.
 - ცვლილების შემდეგ: `npm run lint`, შესაბამისი `npm run test:*`, საჭიროებისას `npm run build`.
-- ახალი proxy route → `UPSTREAM_API_URL` + `upstreamHeaders()`, `cache: "no-store"`. `scripts/test-proxy-session.cjs` ითვლის ასეთ route-ებს (ახლა 31) — ახალი route-ის დამატებისას რიცხვი განაახლე.
+- ახალი proxy route → `UPSTREAM_API_URL` + `upstreamHeaders()`, `cache: "no-store"`. `scripts/test-proxy-session.cjs` ითვლის ასეთ route-ებს (ახლა 37) — ახალი route-ის დამატებისას რიცხვი განაახლე.
 - ახალი სურათი backend-იდან → `img(url, width)`.
 - არ შეცვალო verify-deploy-config-ის მიერ დაცული ნიმუშები middleware-სა და metadata ფაილებში.
 

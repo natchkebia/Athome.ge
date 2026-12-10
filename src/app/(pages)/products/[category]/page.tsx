@@ -34,6 +34,8 @@ import {
   StorefrontProductCard,
 } from "@/lib/storefront/products";
 import { useCommerce } from "@/contexts/CommerceContext";
+import { useContactProduct } from "@/components/shared/ContactProductContext";
+import { getCategoryLevelWhatsAppNumber } from "@/lib/api/whatsapp";
 import { usePaginationPage } from "@/lib/navigation/usePaginationPage";
 import {
   clearCartReplacement,
@@ -188,6 +190,7 @@ function ProductsPageInner() {
   const [categoryLevel, setCategoryLevel] =
     useState<CategoryLevel | null | undefined>(undefined);
   const [categoryName, setCategoryName] = useState("");
+  const { setCategory: setContactCategory } = useContactProduct();
   const [resolvedCategorySlug, setResolvedCategorySlug] = useState("");
   const [subcatImages, setSubcatImages] = useState<Record<string, string>>({});
   // ქვეკატეგორიის ნამდვილი რაოდენობა — ხის productCount არასანდოა, ამიტომ
@@ -220,6 +223,7 @@ function ProductsPageInner() {
 
         const topCategory = categories.find((item) => item.slug === category);
         if (topCategory) {
+          setContactCategory({ name: topCategory.name, whatsAppNumber: topCategory.whatsAppNumber });
           setCategoryDetails(topCategory);
           setCategoryLevel("categories");
           setCategoryName(topCategory.name);
@@ -232,6 +236,10 @@ function ProductsPageInner() {
             (item) => item.slug === category
           );
           if (subCategory) {
+            setContactCategory({ name: subCategory.name, whatsAppNumber: subCategory.whatsAppNumber ?? null });
+            void getCategoryLevelWhatsAppNumber("subcategories", category)
+              .then((number) => { if (isMounted && number) setContactCategory({ name: subCategory.name, whatsAppNumber: number }); })
+              .catch(() => {});
             setCategoryDetails(null);
             setCategoryLevel("subcategories");
             setCategoryName(subCategory.name);
@@ -244,6 +252,10 @@ function ProductsPageInner() {
               (item) => item.slug === category
             );
             if (miniCategory) {
+              setContactCategory({ name: miniCategory.name, whatsAppNumber: miniCategory.whatsAppNumber ?? null });
+              void getCategoryLevelWhatsAppNumber("minicategories", category)
+                .then((number) => { if (isMounted && number) setContactCategory({ name: miniCategory.name, whatsAppNumber: number }); })
+                .catch(() => {});
               setCategoryDetails(null);
               setCategoryLevel("minicategories");
               setCategoryName(miniCategory.name);
@@ -269,8 +281,9 @@ function ProductsPageInner() {
 
     return () => {
       isMounted = false;
+      setContactCategory(null);
     };
-  }, [category]);
+  }, [category, setContactCategory]);
 
   useEffect(() => {
     if (categoryLevel === undefined || resolvedCategorySlug !== category) return;

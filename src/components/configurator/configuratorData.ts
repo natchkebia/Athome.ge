@@ -1,6 +1,7 @@
 import { ConfiguratorCategory, ConfiguratorProduct } from "./configuratorTypes";
 
 export const systemUnitCategories: ConfiguratorCategory[] = [
+  // #29: offline fallback only — the live order comes from GET configurator/slots → displayOrder.
   {
     key: "processor",
     title: "პროცესორი",
@@ -10,6 +11,21 @@ export const systemUnitCategories: ConfiguratorCategory[] = [
     key: "motherboard",
     title: "დედა დაფა",
     icon: "/images/motherboard.webp",
+  },
+  {
+    key: "storage",
+    title: "SSD მეხსიერება",
+    icon: "/images/ssd.webp",
+  },
+  {
+    key: "drive",
+    title: "მყარი დისკი",
+    icon: "/images/Harddrive.webp",
+  },
+  {
+    key: "storageDrive",
+    title: "საცავი",
+    icon: "/images/Harddrive.webp",
   },
   {
     key: "ram",
@@ -22,11 +38,6 @@ export const systemUnitCategories: ConfiguratorCategory[] = [
     icon: "/images/gpu.webp",
   },
   {
-    key: "psu",
-    title: "კვების ბლოკი",
-    icon: "/images/psu.webp",
-  },
-  {
     key: "cooler",
     title: "პროცესორის ქულერი (ჰაერის)",
     icon: "/images/cooler.webp",
@@ -37,24 +48,14 @@ export const systemUnitCategories: ConfiguratorCategory[] = [
     icon: "/images/cooler.webp",
   },
   {
+    key: "psu",
+    title: "კვების ბლოკი",
+    icon: "/images/psu.webp",
+  },
+  {
     key: "case",
     title: "ქეისი",
     icon: "/images/case.webp",
-  },
-  {
-    key: "drive",
-    title: "მყარი დისკი",
-    icon: "/images/Harddrive.webp",
-  },
-  {
-    key: "storage",
-    title: "SSD მეხსიერება",
-    icon: "/images/ssd.webp",
-  },
-  {
-    key: "storageDrive",
-    title: "საცავი",
-    icon: "/images/Harddrive.webp",
   },
   {
     key: "caseFan",

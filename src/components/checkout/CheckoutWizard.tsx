@@ -14,6 +14,7 @@ import { useCommerce } from "@/contexts/CommerceContext";
 import { useToast } from "@/contexts/ToastContext";
 import { retryOrderPayment } from "@/lib/api/orders";
 import { ApiError } from "@/lib/api/client";
+import { citizenshipCode, personalIdApiErrorText } from "@/lib/personalId";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { useCartQuote } from "@/contexts/CartQuoteContext";
 import {
@@ -215,6 +216,7 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
       phone: contactData?.phone ?? "",
       additionalPhone: contactData?.altPhone || null,
       personalId: (isCompany ? contactData?.companyId : contactData?.personalId) || null,
+      citizenship: isCompany ? null : citizenshipCode(contactData?.citizenship ?? "georgian", contactData?.citizenshipCountry ?? ""),
       deliveryType: isCourier ? "Courier" : "Pickup",
       expressDelivery: isCourier ? deliveryData?.expressDelivery ?? false : false,
       pickupBranchCode: isCourier ? null : pickupBranchCode,
@@ -338,6 +340,11 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
         setSubmitError(
           `${message} ${en ? "Express delivery was removed. Please review and confirm the order again." : "სწრაფი მიწოდების მონიშვნა მოიხსნა. გთხოვთ, გადაამოწმოთ და ხელახლა დაადასტუროთ შეკვეთა."}`,
         );
+        return;
+      }
+
+      if (code === "INVALID_PERSONAL_NUMBER") {
+        setSubmitError(personalIdApiErrorText(error, en) ?? message);
         return;
       }
 

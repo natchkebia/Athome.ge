@@ -1,7 +1,7 @@
 import { ApiError } from "./client";
 import { getCurrentUser, updateProfile, type AuthUser } from "./auth";
 import { authorizedRequest } from "./authorized";
-export type ProfileUpdate = Partial<Pick<AuthUser, "firstName" | "lastName" | "phone" | "additionalPhone" | "personalNumber" | "accountType" | "companyName" | "identificationCode" | "representativeName">>;
+export type ProfileUpdate = Partial<Pick<AuthUser, "firstName" | "lastName" | "phone" | "additionalPhone" | "personalNumber" | "citizenship" | "accountType" | "companyName" | "identificationCode" | "representativeName">>;
 export async function getCheckoutProfile(): Promise<AuthUser | null> {
   const user = await getCurrentUser();
   if (!user) return null;

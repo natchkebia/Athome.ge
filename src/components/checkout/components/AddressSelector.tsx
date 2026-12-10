@@ -6,6 +6,7 @@ import { IoChevronDown } from "react-icons/io5";
 import styles from "./AddressSelector.module.scss";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { getStoredAuthTokens } from "@/lib/auth/tokens";
+import { ApiError } from "@/lib/api/client";
 import {
   createProfileAddress,
   getProfileAddresses,
@@ -14,7 +15,9 @@ import {
   type CustomerAddressInput,
 } from "@/lib/api/addresses";
 import {
+  geocodeAddress,
   getSettlementPostalCodes,
+  reverseGeocode as reverseGeocodeAddress,
   searchSettlements,
   type PostalCode,
   type Settlement,
@@ -83,6 +86,9 @@ export default function AddressSelector({ onSelect, onCityChange, customerName, 
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // #3: false | "unavailable" (503/network/not found → manual entry) | "outside" (400 OUTSIDE_GEORGIA).
+  const [geoError, setGeoError] = useState<false | "unavailable" | "outside">(false);
+  const lastGeocodedRef = useRef("");
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const citySearchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const citySearchIdRef = useRef(0);
@@ -171,38 +177,68 @@ export default function AddressSelector({ onSelect, onCityChange, customerName, 
     } catch { /* The saved city text stays visible. */ }
   }
 
+  /**
+   * #3: geocoding goes through our backend (`/api/storefront/geo/*`), never straight to Nominatim.
+   * Search runs on blur or after an 800 ms pause, not on every keystroke. A failure is shown;
+   * the pin and the typed address always stay.
+   */
   async function geocode(search: string, city: string) {
-    if (!search || !city) return;
+    const text = search.trim();
+    if (text.length < 3 || !city) return;
+    const key = `${text}|${city}`;
+    if (key === lastGeocodedRef.current) return;
+    lastGeocodedRef.current = key;
     try {
-      const query = new URLSearchParams({ format: "json", q: `${search}, ${city}, საქართველო`, countrycodes: "ge", "accept-language": "ka", limit: "1" });
-      const response = await fetch(`https://nominatim.openstreetmap.org/search?${query}`);
-      const data = await response.json() as { lat: string; lon: string }[];
-      if (data[0]) setCoords({ lat: Number(data[0].lat), lng: Number(data[0].lon) });
-    } catch { /* The pin remains optional when geocoding is unavailable. */ }
+      const result = await geocodeAddress(text, city);
+      const found = result && result.found !== false && result.lat != null && result.lng != null
+        && Number.isFinite(Number(result.lat)) && Number.isFinite(Number(result.lng));
+      if (found) {
+        setCoords({ lat: Number(result.lat), lng: Number(result.lng) });
+        setGeoError(false);
+      } else {
+        // Not found: the pin stays where it is; the shopper places it or types the address.
+        setGeoError("unavailable");
+      }
+    } catch (geocodeError) {
+      setGeoError(geocodeError instanceof ApiError && geocodeError.code === "OUTSIDE_GEORGIA" ? "outside" : "unavailable");
+    }
+  }
+
+  function scheduleGeocode(search: string) {
+    if (timeoutRef.current) clearTimeout(timeoutRef.current);
+    timeoutRef.current = setTimeout(() => { void geocode(search, selectedCity); }, 800);
   }
 
   async function reverseGeocode(lat: number, lng: number) {
     try {
-      const query = new URLSearchParams({ format: "json", lat: String(lat), lon: String(lng), "accept-language": "ka" });
-      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${query}`);
-      const data = await response.json() as { display_name?: string };
+      const data = await reverseGeocodeAddress(lat, lng);
+      const street = [data?.street, data?.houseNumber].filter(Boolean).join(" ");
+      const text = street || data?.displayName || "";
       // The map owns line1 only. Entrance/apartment details in line2 must survive pin changes.
-      if (data.display_name) setLine1(data.display_name);
-    } catch { /* The user can still type line1 manually. */ }
+      if (text) {
+        setLine1(text);
+        lastGeocodedRef.current = `${text}|${selectedCity}`;
+      }
+      if (data?.postcode) setPostalCode((current) => current || String(data.postcode));
+      setGeoError(false);
+    } catch (reverseError) {
+      setGeoError(reverseError instanceof ApiError && reverseError.code === "OUTSIDE_GEORGIA" ? "outside" : "unavailable");
+    }
   }
 
   function openAddModal() {
     // The city center is only the map viewport, never an implicit delivery pin.
     setLine1(""); setLine2(""); setPostalCode(""); setPostalOptions([]);
     setSettlementQuery(selectedCity); setSettlementResults([]); setEditingId(null); setCoords(null);
-    setError(null); setModalOpen(true);
+    setError(null); setGeoError(false); lastGeocodedRef.current = ""; setModalOpen(true);
   }
 
   function openEditModal(address: CheckoutAddress) {
     setEditingId(address.id ?? null); setSelectedCity(address.city); setLine1(address.line1);
     setLine2(address.line2 ?? ""); setPostalCode(address.postalCode ?? "");
     setSettlementQuery(address.city); setSettlementResults([]); setPostalOptions([]);
-    setCoords(address.coords ?? null); setError(null); setModalOpen(true);
+    setCoords(address.coords ?? null); setError(null); setGeoError(false);
+    lastGeocodedRef.current = `${address.line1.trim()}|${address.city}`; setModalOpen(true);
   }
 
   async function findSettlements(query: string) {
@@ -331,7 +367,7 @@ export default function AddressSelector({ onSelect, onCityChange, customerName, 
             </button>)}
           </div>}
         </div>
-        <input className={styles.input} placeholder={en ? "Street address" : "ქუჩა და მისამართი"} value={line1} onChange={(event) => { setLine1(event.target.value); if (timeoutRef.current) clearTimeout(timeoutRef.current); timeoutRef.current = setTimeout(() => geocode(event.target.value, selectedCity), 600); }} />
+        <input className={styles.input} placeholder={en ? "Street address" : "ქუჩა და მისამართი"} value={line1} onChange={(event) => { setLine1(event.target.value); scheduleGeocode(event.target.value); }} onBlur={() => { if (timeoutRef.current) clearTimeout(timeoutRef.current); void geocode(line1, selectedCity); }} />
         <input className={styles.input} placeholder={en ? "Entrance, floor, apartment, door code" : "სადარბაზო, სართული, ბინა, დომოფონის კოდი"} value={line2} onChange={(event) => setLine2(event.target.value)} />
         {postalOptions.length > 1 ? (
           <select className={styles.input} value={postalCode} onChange={(event) => setPostalCode(event.target.value)}>
@@ -344,7 +380,10 @@ export default function AddressSelector({ onSelect, onCityChange, customerName, 
           <input className={styles.input} placeholder={en ? "Postal code (optional)" : "საფოსტო ინდექსი (არასავალდებულო)"} value={postalCode} onChange={(event) => setPostalCode(event.target.value)} />
         )}
         <p className={styles.mapHint}>{en ? "Place the pin on the building. You can still correct the street address above." : "დასვით პინი შენობაზე. ქუჩის მისამართის შესწორება ზემოთ კვლავ შეგიძლიათ."}</p>
-        <div className={styles.mapBox}><MapBox coords={coords ?? cityCoords[selectedCity] ?? cityCoords.თბილისი} onMapClick={(position) => { setCoords(position); reverseGeocode(position.lat, position.lng); }} /></div>
+        <div className={styles.mapBox}><MapBox coords={coords ?? cityCoords[selectedCity] ?? cityCoords.თბილისი} onMapClick={(position) => { setCoords(position); void reverseGeocode(position.lat, position.lng); }} /></div>
+        {geoError && <p className={styles.mapHint} role="status">{geoError === "outside"
+          ? (en ? "The selected point is outside Georgia. Please place the pin within Georgia." : "არჩეული წერტილი საქართველოს ფარგლებს გარეთაა. დასვით პინი საქართველოში.")
+          : (en ? "The address could not be found automatically — please enter it manually." : "მისამართი ავტომატურად ვერ მოიძებნა — შეიყვანეთ ხელით.")}</p>}
         {error && <p className={styles.formError}>{error}</p>}
         <button className={styles.saveBtn} onClick={handleSave} disabled={saving}>{saving ? (en ? "Saving..." : "ინახება...") : (en ? "Save" : "შენახვა")}</button>
       </div></div>}

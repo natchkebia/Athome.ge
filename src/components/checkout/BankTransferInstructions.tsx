@@ -5,14 +5,19 @@ import type { BankTransferDetails } from "@/lib/api/checkout";
 import { BankTransferInvoiceError, downloadBankTransferInvoice } from "@/lib/api/orders";
 import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import styles from "./BankTransferInstructions.module.scss";
+import BankTransferReceipt from "./BankTransferReceipt";
+import type { OrderPaymentStatus } from "@/lib/api/orders";
 
-export default function BankTransferInstructions({ details, orderNumber, amount, currency, email }: {
+export default function BankTransferInstructions({ details, orderNumber, amount, currency, email, status, onStatusChange }: {
   details?: BankTransferDetails | null;
   orderNumber: string;
   amount: number;
   currency: string;
   /** Guest checkout email; signed-in shoppers are identified by their token. */
   email?: string | null;
+  /** #4: payment-status already loaded by the host page (receipt deadline/state). */
+  status?: OrderPaymentStatus | null;
+  onStatusChange?: (status: OrderPaymentStatus) => void;
 }) {
   const en = useStorefrontLocale() === "en";
   const [notice, setNotice] = useState("");
@@ -72,6 +77,7 @@ export default function BankTransferInstructions({ details, orderNumber, amount,
       </button>
       {invoiceError && <span className={styles.invoiceError} role="alert">{invoiceError}</span>}
     </div>
+    <BankTransferReceipt orderNumber={orderNumber} email={email} status={status} onStatusChange={onStatusChange} />
     <span role="status" aria-live="polite">{notice}</span>
   </section>;
 }

@@ -141,6 +141,12 @@ export type PaymentResultState =
   | "awaitingBankTransfer"
   | "installmentPending";
 
+export type BankTransferReceiptStatus = {
+  status: "uploaded" | "verified" | "rejected" | string;
+  rejectReason?: string | null;
+  uploadedAt?: string | null;
+};
+
 export type OrderPaymentStatus = {
   orderNumber: string;
   state: PaymentResultState;
@@ -155,6 +161,10 @@ export type OrderPaymentStatus = {
   cancelScheduledAt?: string | null;
   refreshedFromGateway: boolean;
   bankTransfer?: BankTransferDetails | null;
+  /** #4: UTC (`Z`) moment after which an order without a receipt is cancelled. */
+  bankTransferReceiptDeadline?: string | null;
+  /** #4: null/absent → nothing uploaded yet. */
+  bankTransferReceipt?: BankTransferReceiptStatus | null;
   installment?: {
     provider?: string | null;
     status?: string | null;
@@ -202,6 +212,27 @@ export function getOrderPaymentStatus(orderNumber: string, email?: string) {
     `/api/storefront/orders/${encodeURIComponent(orderNumber)}/payment-status`,
     {
       query: tokens?.accessToken ? undefined : { email },
+      token: tokens?.accessToken ?? null,
+      useProxy: true,
+    },
+  );
+}
+
+export const BANK_TRANSFER_RECEIPT_MAX_BYTES = 10 * 1024 * 1024;
+export const BANK_TRANSFER_RECEIPT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+export const BANK_TRANSFER_RECEIPT_ACCEPT = ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf";
+
+/** #4: multipart `file`; signed-in → JWT, guest → ?email=. */
+export function uploadBankTransferReceipt(orderNumber: string, file: File, email?: string | null) {
+  const tokens = getStoredAuthTokens();
+  const body = new FormData();
+  body.append("file", file);
+  return apiRequest<unknown>(
+    `/api/storefront/orders/${encodeURIComponent(orderNumber)}/bank-transfer-receipt`,
+    {
+      method: "POST",
+      body,
+      query: tokens?.accessToken ? undefined : { email: email ?? undefined },
       token: tokens?.accessToken ?? null,
       useProxy: true,
     },

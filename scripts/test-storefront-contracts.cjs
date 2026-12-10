@@ -75,6 +75,7 @@ const details = { accounts, paymentReference: 'ORD-TEST-1', amount: 1289, curren
   const panel = component('src/components/checkout/BankTransferInstructions.tsx', {
     '@/lib/i18n/useStorefrontLocale': locale,
     '@/lib/api/orders': { downloadBankTransferInvoice: async (...args) => { invoiceDownloads.push(args); }, BankTransferInvoiceError: class extends Error {} },
+    './BankTransferReceipt': { default: 'bank-transfer-receipt' },
   }, { navigator: { clipboard: { writeText: async value => copied.push(value) } }, sessionStorage: { getItem: () => null } });
   let tree = panel.render({ details, orderNumber: 'ORD-TEST-1', amount: 1, currency: 'GEL', email: 'guest@example.test' });
   assert(content(tree).includes('Synthetic A')); assert(content(tree).includes('Synthetic B'));

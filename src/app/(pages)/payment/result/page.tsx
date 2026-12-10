@@ -161,10 +161,14 @@ function PaymentStatusContent() {
 
   if (status.state === "paid") return <StatusCard icon="success" title="გადახდა დადასტურდა!" text={`შეკვეთა ${status.orderNumber} · ${formatMoney(status.totalAmount, status.currency)}. დადასტურების წერილი გამოგზავნილია.`} />;
   if (status.state === "pending") return <StatusCard icon="spinner" title="ვადასტურებთ გადახდას…" text="ბანკის პასუხს ველოდებით. გთხოვთ, არ დახუროთ გვერდი." />;
+  if (status.state === "cancelled" && status.bankTransferReceiptDeadline && !status.bankTransferReceipt) {
+    // #4: no receipt within the hour → the backend cancelled the bank-transfer order.
+    return <StatusCard icon="failed" title="ვადა ამოიწურა, შეკვეთა გაუქმდა" text={`შეკვეთა ${status.orderNumber} გაუქმდა, რადგან ქვითარი 1 საათში არ აიტვირთა.`} />;
+  }
   if (status.state === "cancelled") return <StatusCard icon="failed" title="შეკვეთა გაუქმებულია" text={`შეკვეთა ${status.orderNumber} გაუქმებულია. ხელახლა გადახდა ამ შეკვეთაზე შეუძლებელია.`} />;
   if (status.state === "awaitingBankTransfer") {
     return <StatusCard icon="pending" title="საბანკო გადარიცხვა" text={`შეკვეთა ${status.orderNumber}`}>
-      <BankTransferInstructions details={status.bankTransfer} orderNumber={status.orderNumber} amount={status.totalAmount} currency={status.currency} email={summary?.contactData?.email} />
+      <BankTransferInstructions details={status.bankTransfer} orderNumber={status.orderNumber} amount={status.totalAmount} currency={status.currency} email={summary?.contactData?.email} status={status} onStatusChange={setStatus} />
     </StatusCard>;
   }
   if (status.state === "installmentPending") {

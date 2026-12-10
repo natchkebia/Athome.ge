@@ -4,6 +4,8 @@ import type { StorefrontCategoryFilter } from "./storefront";
 
 export type PrebuiltPart = {
   slot: string;
+  /** #23: another part of this slot can be added (SSD, HDD, RAM, case fan …). */
+  canAdd?: boolean;
   productId: number;
   productName: string;
   /** Storefront product slug; null when the part has no public page. */
@@ -18,9 +20,14 @@ export type PrebuiltPart = {
 export type PrebuiltConfiguration = {
   productId: number;
   name: string;
+  /** 2026-12-08: the machine's own slug and main image (stored path — resolve like any cart imageUrl). */
+  slug?: string | null;
+  imageUrl?: string | null;
   basePrice: number;
   buildableUnits: number;
   parts: PrebuiltPart[];
+  /** #23: every slot that accepts an addition, incl. ones not yet in the build (e.g. StorageHdd). Absent on older backends. */
+  addableSlots?: string[];
 };
 
 export type PrebuiltOption = {
@@ -57,14 +64,21 @@ export type PrebuiltOptionsQuery = {
   /** code → [min, max]; either bound may be missing. */
   ranges?: Record<string, (number | undefined)[]>;
   sortBy?: string;
+  /** #23: options for an addition (`?add=true`): priceDelta = the added part's price, currentProductId = 0. */
+  add?: boolean;
   page?: number;
   pageSize?: number;
 };
 
-export type PrebuiltSwap = { componentProductId: number };
+/** #23: `add: true` + `quantity` (1–8) = a part added on top of the build; otherwise a replacement. */
+export type PrebuiltSwap = { componentProductId: number; add?: boolean; quantity?: number };
 
 export type PrebuiltQuote = {
   productId: number;
+  /** 2026-12-08: the machine's name/slug/image — swaps never change them. Absent on older backends. */
+  name?: string | null;
+  slug?: string | null;
+  imageUrl?: string | null;
   basePrice: number;
   price: number;
   totalPrice?: number;
@@ -97,6 +111,7 @@ export function getPrebuiltSlotOptions(productId: number, slot: string, params: 
           .filter(([, bounds]) => bounds.length >= 2 && (bounds[0] != null || bounds[1] != null))
           .map(([code, bounds]) => `${code}:${bounds[0] ?? ""}:${bounds[1] ?? ""}`),
         sortBy: params.sortBy,
+        add: params.add ? true : undefined,
         page: params.page ?? 1,
         pageSize: params.pageSize ?? 1000,
       },
@@ -118,6 +133,7 @@ export async function getAllPrebuiltSlotOptions(productId: number, slot: string,
   return { ...first, options: [...first.options, ...rest.flatMap((page) => page.options)] };
 }
 
+/** Price is always the quote's — never summed on the client. Additions travel inside `swaps` (#23). */
 export function quotePrebuiltConfiguration(productId: number, swaps: PrebuiltSwap[]) {
   return apiRequest<PrebuiltQuote>(`/api/storefront/prebuilt/${productId}/quote`, {
     method: "POST",

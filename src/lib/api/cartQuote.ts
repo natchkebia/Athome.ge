@@ -2,7 +2,11 @@ import { getStoredAuthTokens } from "@/lib/auth/tokens";
 import { apiRequest } from "./client";
 
 export type CartQuoteRequest = {
-  items?: { productId: number; quantity: number; swaps?: { componentProductId: number }[] }[];
+  items?: {
+    productId: number;
+    quantity: number;
+    swaps?: { componentProductId: number; add?: boolean; quantity?: number }[];
+  }[];
   couponCode?: string;
   email?: string;
   deliveryType?: "courier" | "pickup";
