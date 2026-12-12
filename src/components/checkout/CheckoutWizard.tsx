@@ -19,6 +19,7 @@ import { useStorefrontLocale } from "@/lib/i18n/useStorefrontLocale";
 import { useCartQuote } from "@/contexts/CartQuoteContext";
 import {
   type StockShortfall,
+  parseUnavailableProductIds,
   writeStockShortfalls,
 } from "@/lib/commerce/stockShortfall";
 import {
@@ -392,7 +393,21 @@ export default function CheckoutWizard({ onStepChange, onDeliverySummaryChange }
         return;
       }
 
-      setSubmitError(code === "SPLIT_PAYMENT_BANK_NOT_SUPPORTED"
+      // 409 PRODUCT_NOT_AVAILABLE — კალათაში არის პროდუქტი, რომელიც საიტზე აღარ ჩანს
+      // (გამორთული/დაარქივებული/ფასის გარეშე). შეკვეთა არ იქმნება; კალათაში ვნიშნავთ
+      // `details.productIds`-ის ხაზებს და ვთავაზობთ წაშლას.
+      if (code === "PRODUCT_NOT_AVAILABLE") {
+        const productIds = parseUnavailableProductIds(error instanceof ApiError ? error.details : null);
+        const detail = message.trim() || (en
+          ? "Some products in your cart can no longer be purchased. Please remove them from the cart."
+          : "კალათაში არის პროდუქტი, რომელიც ამჟამად ვერ შეიძინება. გთხოვთ, წაშალოთ კალათიდან.");
+        writeStockShortfalls({ detail, shortfalls: [], unavailableProductIds: productIds });
+        showToast(detail, "error");
+        router.push("/basket");
+        return;
+      }
+
+      setSubmitError(code ==="SPLIT_PAYMENT_BANK_NOT_SUPPORTED"
         ? (en ? "This bank does not support split payment. Please select another method." : "ამ ბანკს განაწილებით გადახდა არ აქვს. აირჩიეთ გადახდის სხვა მეთოდი.") : message);
     } finally {
       setSubmitting(false);

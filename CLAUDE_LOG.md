@@ -5,6 +5,14 @@
 
 ---
 
+## 2026-12-12 (26) — checkout: 409 `PRODUCT_NOT_AVAILABLE`
+
+- სპეკი `2026-12-12-STOREFRONT-checkout-product-not-available.md`: ბექი checkout-ს უარყოფს, თუ კალათაში საიტზე აღარ ჩანს პროდუქტი (გამორთული/დაარქივებული/ფასის გარეშე); `details.productIds`. შეკვეთა არ იქმნება.
+- `CheckoutWizard`: იგივე გზა, რაც `OUT_OF_STOCK`-ს — ბექის `message` toast-ად, `writeStockShortfalls({detail, shortfalls: [], unavailableProductIds})`, გადასვლა `/basket`-ზე. კალათა/კუპონი/quote ხელუხლებელია.
+- `stockShortfall.ts`: `StockShortfallState.unavailableProductIds?` + `parseUnavailableProductIds()` (ვალიდური დადებითი მთელი, უნიკალური).
+- `CartTab`: მონიშნულ ხაზს წითელი ჩარჩო + პანელი „ეს პროდუქტი ამჟამად ვერ შეიძინება…“ და „წაშლა“ ღილაკი; ზედა summary ბექის ტექსტით; წაშლამდე „შეკვეთის გაფორმება“ გათიშულია („წაშალეთ მიუწვდომელი პროდუქტი“). წაშლა (პანელიდან ან ნაგვის ღილაკით) ნიშანს ხსნის.
+- `test-checkout-conflicts.cjs`: ახალი სცენარი PRODUCT_NOT_AVAILABLE. tsc ✔, eslint 0 error, test:security ✔, test:storefront-contracts ✔, build ✔. ბრაუზერში და live ბექზე არ შემოწმებულა; commit არ გაკეთებულა.
+
 ## 2026-12-08 (25) — სტუმრის კალათა: ქეისის შეცვლისას ახალი ქეისის სურათი
 
 - სპეკის დამატება (`2026-12-08-STOREFRONT-guest-cart-configured-image.md`, ბოლო სექცია): quote-ის `imageUrl` ქეისის შეცვლისას ახალი ქეისის სურათია → სტუმრის ხაზის `imageUrl` ყოველი quote-ის შემდეგ quote-იდან ახლდება.

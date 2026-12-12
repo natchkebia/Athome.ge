@@ -96,12 +96,13 @@ export default function CartTab({ showSummary = true }: CartTabProps) {
   const resolveStockIssue = (productId: number) => {
     if (!stockIssues) return;
     const remaining = stockIssues.shortfalls.filter((issue) => issue.productId !== productId);
-    if (remaining.length === 0) {
+    const unavailable = (stockIssues.unavailableProductIds ?? []).filter((id) => id !== productId);
+    if (remaining.length === 0 && unavailable.length === 0) {
       clearStockShortfalls();
       setStockIssues(null);
       return;
     }
-    const next = { ...stockIssues, shortfalls: remaining };
+    const next = { ...stockIssues, shortfalls: remaining, unavailableProductIds: unavailable };
     writeStockShortfalls(next);
     setStockIssues(next);
   };
@@ -158,7 +159,10 @@ export default function CartTab({ showSummary = true }: CartTabProps) {
     (sum, item) => sum + item.price * item.quantity,
     0
   );
-  const hasUnavailableItems = cartItems.some(
+  // 409 PRODUCT_NOT_AVAILABLE-ით მონიშნული ხაზები (საიტზე აღარ ჩანს) — წაშლამდე შეკვეთა ისევ უარყოფილი იქნება.
+  const unavailableIds = new Set(stockIssues?.unavailableProductIds ?? []);
+  const hasNotPurchasableItems = cartItems.some((item) => unavailableIds.has(item.id));
+  const hasUnavailableItems = hasNotPurchasableItems || cartItems.some(
     (item) => !item.isInStock ||
       (item.availableQuantity != null && item.quantity > item.availableQuantity)
   );
@@ -196,9 +200,10 @@ export default function CartTab({ showSummary = true }: CartTabProps) {
           <div className={styles.cartList}>
             {cartItems.map((item) => {
               const stockIssue = stockIssues?.shortfalls.find((issue) => issue.productId === item.id);
+              const notPurchasable = unavailableIds.has(item.id);
               return (
               <div className={styles.cartItemGroup} key={item.id}>
-              <div className={`${styles.cartCard} ${stockIssue ? styles.cartCardStockIssue : ""}`}>
+              <div className={`${styles.cartCard} ${stockIssue || notPurchasable ? styles.cartCardStockIssue : ""}`}>
                 <div className={styles.left}>
                   <img
                     src={item.image}
@@ -299,7 +304,23 @@ export default function CartTab({ showSummary = true }: CartTabProps) {
                   </div>
                 </div>
               </div>
-              {stockIssue && (
+              {notPurchasable && (
+                <div className={styles.stockIssuePanel} role="alert">
+                  <div className={styles.stockIssuePart}>
+                    <strong>{en ? "This product can no longer be purchased. Please remove it from the cart." : "ეს პროდუქტი ამჟამად ვერ შეიძინება. გთხოვთ, წაშალოთ კალათიდან."}</strong>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void removeFromCart(item.id);
+                        resolveStockIssue(item.id);
+                      }}
+                    >
+                      {en ? "Remove" : "წაშლა"}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {stockIssue && !notPurchasable && (
                 <div className={styles.stockIssuePanel} role="alert">
                   <strong>{stockIssue.parts.length > 0 ? (en ? "A component is short in stock:" : "ამ ნაწილის მარაგი არ კმარა:") : (en ? "The requested quantity is unavailable" : "მოთხოვნილი რაოდენობა მარაგში არ არის")}</strong>
                   {stockIssue.parts.length > 0 ? stockIssue.parts.map((part) => (
@@ -345,7 +366,9 @@ export default function CartTab({ showSummary = true }: CartTabProps) {
               >
                 {isContinuing && <span className={styles.spinner} />}
                 <span>
-                  {hasUnavailableItems
+                  {hasNotPurchasableItems
+                    ? (en ? "Remove unavailable items" : "წაშალეთ მიუწვდომელი პროდუქტი")
+                    : hasUnavailableItems
                     ? (en ? "Some items are out of stock" : "ზოგი პროდუქტი მარაგში არ არის")
                     : (en ? "Proceed to checkout" : "შეკვეთის გაფორმება")}
                 </span>

@@ -19,7 +19,18 @@ export type StockShortfall = {
 export type StockShortfallState = {
   detail: string;
   shortfalls: StockShortfall[];
+  /** 409 PRODUCT_NOT_AVAILABLE — `details.productIds`: საიტზე აღარ ჩანს, მხოლოდ წაშლა შეიძლება. */
+  unavailableProductIds?: number[];
 };
+
+/** 409 PRODUCT_NOT_AVAILABLE problem-ის `details.productIds` (არავალიდური მნიშვნელობები იყრება). */
+export function parseUnavailableProductIds(problem: unknown): number[] {
+  const details = problem && typeof problem === "object"
+    ? (problem as { details?: { productIds?: unknown } }).details
+    : undefined;
+  const ids = Array.isArray(details?.productIds) ? details.productIds : [];
+  return [...new Set(ids.map(Number).filter((id) => Number.isInteger(id) && id > 0))];
+}
 
 export function readStockShortfalls(): StockShortfallState | null {
   if (typeof window === "undefined") return null;
@@ -51,6 +62,6 @@ export function resolveStockShortfallPart(productId: number, partProductId: numb
     return parts.length > 0 ? [{ ...shortfall, parts }] : [];
   });
 
-  if (shortfalls.length === 0) clearStockShortfalls();
+  if (shortfalls.length === 0 && !current.unavailableProductIds?.length) clearStockShortfalls();
   else writeStockShortfalls({ ...current, shortfalls });
 }
