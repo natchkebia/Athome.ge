@@ -10,12 +10,13 @@ const nextConfig: NextConfig = {
     const policy = [
       "default-src 'self'",
       // Next hydration and existing inline styles need these until nonce support is added.
-      "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      // Google Tag Manager (gtm.js / GTM-ში მართული gtag.js) + GTM Preview (Tag Assistant).
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://tagmanager.google.com" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://www.googletagmanager.com https://tagmanager.google.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
       "connect-src 'self' https:" + (process.env.NODE_ENV === "development" ? " ws: wss:" : ""),
-      "frame-src 'self' https://www.google.com https://maps.google.com",
+      "frame-src 'self' https://www.google.com https://maps.google.com https://www.googletagmanager.com",
       "frame-ancestors 'none'",
       "object-src 'none'",
       "base-uri 'self'",

@@ -103,7 +103,7 @@ src/
 - CSP და security headers `next.config.ts`-შია (`frame-ancestors 'none'` და ა.შ.). nginx/Cloudflare-ში დუბლირებული header-ები უნდა მოიხსნას, აპისა დარჩეს.
 - `images.unoptimized: true` — `/_next/image` არ გამოიყენება; ზომებისთვის `img()` helper.
 - `eslint.ignoreDuringBuilds: true` — არსებული lint შეცდომები (checkout/StockCheck) ცალკე გასასწორებელია.
-- `.env*` git-ში არ შედის. ცვლადები: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_FACEBOOK_APP_ID`, `NEXT_PUBLIC_SITE_URL` (prod), `INTERNAL_API_URL` (მხოლოდ სერვერზე, runtime). დეველოპერის მანქანაზე `INTERNAL_API_URL` არ დააყენო.
+- `.env*` git-ში არ შედის. ცვლადები: `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_GOOGLE_CLIENT_ID`, `NEXT_PUBLIC_FACEBOOK_APP_ID`, `NEXT_PUBLIC_SITE_URL` (prod), `INTERNAL_API_URL` (მხოლოდ სერვერზე, runtime). GTM (`components/analytics/GoogleTagManager.tsx`, root layout): ჩაიტვირთება **მხოლოდ** პროდაქშენის host-ებზე (`new.athome.ge`, `athome.ge`, `ithome.ge` + www) — მოთხოვნის დროს `x-forwarded-host`/`host`-ით; test/localhost/cp-ზე არასდროს. ID: `NEXT_PUBLIC_GTM_ID` ან default `GTM-5SP2NST5`; `off` → გამორთვა. დეველოპერის მანქანაზე `INTERNAL_API_URL` არ დააყენო.
 - package.json `overrides` (postcss, sharp, minimatch) განზრახაა — README-ში აღწერილი მიზეზებით; Next-ის განახლებისას გადახედე. `npm audit fix` უბრალოდ არ გაუშვა.
 
 ## Deploy (ინფორმაციისთვის — ჩვენ არ ვაქვეყნებთ)

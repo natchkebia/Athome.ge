@@ -5,6 +5,20 @@
 
 ---
 
+## 2026-12-15 (28) — GTM ცოცხალ საიტზე არ იტვირთებოდა
+
+- სპეკი `2026-12-15-STOREFRONT-gtm-not-loading.md`: პროდ build-ი `NEXT_PUBLIC_GTM_ID`-ის გარეშე აიწყო → კომპონენტმა არაფერი დაარენდერა.
+- გასწორება build env-ზე დამოკიდებულების გარეშე: `getGtmId(host)` — layout-ში `x-forwarded-host ?? host`; GTM მხოლოდ `new.athome.ge`, `athome.ge`, `www.athome.ge`, `ithome.ge`, `www.ithome.ge`-ზე. ID = `NEXT_PUBLIC_GTM_ID` → fallback `GTM-5SP2NST5`; `off` → გამორთულია. test.ithome.ge/localhost/cp — არასდროს, თუნდაც build-ში ცვლადი იყოს.
+- ლოკალურ `.env.production`-ს დაემატა `NEXT_PUBLIC_GTM_ID=GTM-5SP2NST5` (git-ში არ შედის; სპეკის მოთხოვნა — host-check-ის გამო ზედმეტია, მაგრამ უვნებელი).
+- შემოწმდა: tsc, eslint ✔, build ✔; `next start` + Host header: new.athome.ge / athome.ge / www.ithome.ge / x-forwarded-host → GTM ✔; test.ithome.ge / localhost / cp.ithome.ge → არა ✔. test:security, test:storefront-contracts ✔. ⚠️ თუ nginx `Host`-ს არ გადასცემს (127.0.0.1 მოდის), GTM არ ჩაიტვირთება — deploy-ის შემდეგ `curl -s https://new.athome.ge/ | grep -o GTM-5SP2NST5`. commit არ გაკეთებულა.
+
+## 2026-12-14 (27) — Google Tag Manager (GTM-5SP2NST5)
+
+- სპეკი `2026-12-14-STOREFRONT-google-tag-manager.md` (§2–§4; §5 ecommerce მოვლენები — არ გაკეთებულა, ცალკე შესათანხმებელია).
+- NEW `components/analytics/GoogleTagManager.tsx`: Google-ის სტანდარტული snippet `next/script`-ით (`afterInteractive`) + `<noscript>` iframe; root `layout.tsx`-ში ერთხელ. `@next/third-parties` არ დაყენებულა (ახალი dependency არ დაგვჭირდა). ID მოწმდება `^GTM-[A-Z0-9]{4,12}$`-ით; `NEXT_PUBLIC_GTM_ID` ცარიელი/არასწორი → არაფერი რენდერდება.
+- **CSP ჩართულია** (სპეკი წერს, რომ არა): `next.config.ts` script-src += `www.googletagmanager.com`, `tagmanager.google.com` (Preview); style-src += იგივე; frame-src += `www.googletagmanager.com`. img-src/connect-src უკვე `https:`-ია (GA4 ფარავს). GTM-ში სხვა ვენდორის სკრიპტი (მაგ. Meta Pixel) თუ დაემატება → script-src-ს მისი დომენიც სჭირდება.
+- შემოწმდა: tsc ✔, eslint ✔, build ID-ით → HTML-ში snippet + CSP header ✔; build ID-ის გარეშე → bundle-ში ID 0-ჯერ ✔; test:security ✔. ბრაუზერში/Tag Assistant-ით არ შემოწმებულა. deploy: build-მდე პროდ env-ში `NEXT_PUBLIC_GTM_ID=GTM-5SP2NST5` (backend owner), test-ზე არა. commit არ გაკეთებულა.
+
 ## 2026-12-12 (26) — checkout: 409 `PRODUCT_NOT_AVAILABLE`
 
 - სპეკი `2026-12-12-STOREFRONT-checkout-product-not-available.md`: ბექი checkout-ს უარყოფს, თუ კალათაში საიტზე აღარ ჩანს პროდუქტი (გამორთული/დაარქივებული/ფასის გარეშე); `details.productIds`. შეკვეთა არ იქმნება.

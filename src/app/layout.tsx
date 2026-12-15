@@ -5,6 +5,7 @@ import "./globals.css";
 import ClientLayout from "./ClientLayout";
 import { headers } from "next/headers";
 import { StorefrontLocaleProvider } from "@/lib/i18n/useStorefrontLocale";
+import GoogleTagManager, { GoogleTagManagerNoScript, getGtmId } from "@/components/analytics/GoogleTagManager";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -58,9 +59,12 @@ export default async function RootLayout({
   const requestHeaders = await headers();
   const locale = requestHeaders.get("x-lang") === "en" ? "en" : "ka";
   const categories = await getStorefrontCategoriesServer(locale);
+  const gtmId = getGtmId(requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"));
   return (
     <html lang={locale}>
       <body className={`${geistSans.variable} ${geistMono.variable}`}>
+        <GoogleTagManagerNoScript gtmId={gtmId} />
+        <GoogleTagManager gtmId={gtmId} />
         <StorefrontLocaleProvider locale={locale}>
           <ClientLayout initialCategories={categories}>{children}</ClientLayout>
         </StorefrontLocaleProvider>
